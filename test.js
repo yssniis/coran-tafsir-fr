@@ -1,0 +1,608 @@
+// node --test test.js — ouvre coran.html comme le fera l'utilisateur : depuis le disque, réseau coupé.
+const { describe, test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { once } = require('node:events');
+const { readFileSync } = require('node:fs');
+const http = require('node:http');
+const { chromium } = require('playwright');
+
+const TELEPHONE = { width: 390, height: 844 }, ORDINATEUR = { width: 1280, height: 800 };
+let navigateur;
+before(async () => { navigateur = await chromium.launch(); });
+after(() => navigateur.close());
+
+async function ouvrir(ancre = '', options = {}) {
+  const page = await (await navigateur.newContext({ offline: true, viewport: TELEPHONE, ...options })).newPage();
+  page.setDefaultTimeout(10_000);
+  page.requetes = [];
+  page.erreurs = [];
+  page.on('request', r => page.requetes.push(r.url()));
+  page.on('pageerror', e => page.erreurs.push(e.message));
+  await page.goto(`file://${__dirname}/coran.html${ancre}`);
+  return page;
+}
+const visibles = (page, selecteur) =>
+  page.locator(selecteur).evaluateAll(els => els.filter(e => e.checkVisibility()).map(e => e.id));
+
+// Tape une recherche et attend son bilan
+async function chercher(page, mots) {
+  await page.locator('#bilan').evaluate(e => { e.textContent = ''; });
+  await page.locator('#mots').fill(mots);
+  await page.waitForFunction(() => document.querySelector('#bilan').textContent);
+}
+const liens = (page, selecteur) => page.locator(selecteur).evaluateAll(as => as.filter(a => a.checkVisibility()).map(a => a.hash.slice(1)));
+
+// La teinte de fond, commune à toutes les pages du site
+const teinte = page => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+// Le nouveau thème arrive par une animation, juste après le clic
+const choisir = async (page, nom) => {
+  await page.getByLabel(nom).check();
+  await page.waitForFunction(() => document.documentElement.className === document.querySelector('#theme :checked').id);
+};
+
+// Sert en-ligne/ comme un hébergeur : dans un sous-dossier, avec une étiquette par version, et rien à renvoyer si le navigateur l'a déjà
+async function heberger() {
+  const types = { '': 'text/html', js: 'text/javascript', webmanifest: 'application/manifest+json', png: 'image/png' };
+  const site = { page: readFileSync(`${__dirname}/en-ligne/index.html`, 'utf8') };
+  site.serveur = http.createServer((req, res) => {
+    const fichier = req.url.replace('/coran/', ''), contenu = fichier ? readFileSync(`${__dirname}/en-ligne/${fichier}`) : site.page;
+    const etag = `"${contenu.length}"`, statut = req.headers['if-none-match'] === etag ? 304 : 200;
+    res.writeHead(statut, { 'content-type': types[fichier.split('.').pop()], etag, 'cache-control': 'public, max-age=0, must-revalidate' }).end(statut === 200 ? contenu : '');
+    if (!fichier) site.serveur.emit('page', statut);
+  });
+  await new Promise(pret => site.serveur.listen(0, 'localhost', pret));
+  site.adresse = `http://localhost:${site.serveur.address().port}/coran/`;
+  site.couper = () => { site.serveur.close(); site.serveur.closeAllConnections(); };
+  site.contexte = await navigateur.newContext({ viewport: TELEPHONE });
+  site.ouvrir = async (ancre = '') => {
+    const page = await site.contexte.newPage();
+    page.setDefaultTimeout(10_000);
+    await page.goto(site.adresse + ancre);
+    return page;
+  };
+  return site;
+}
+
+describe('coran.html', { concurrency: 4 }, () => {
+  test('les 114 sourates et 6236 versets ont tous arabe, traduction et tafsir', async () => {
+    const page = await ouvrir();
+    const bilan = await page.evaluate(() => {
+      const versets = [...document.querySelectorAll('article')];
+      const vide = e => !e?.textContent.trim();
+      return {
+        sourates: document.querySelectorAll('section[id^=s]').length,
+        versets: versets.length,
+        incomplets: versets.filter(v => ['.ar', '.fr', '.tafsir'].some(c => vide(v.querySelector(c)))).map(v => v.id),
+      };
+    });
+    assert.deepEqual(bilan, { sourates: 114, versets: 6236, incomplets: [] });
+  });
+
+  // Extraits relevés à la main sur quranenc.com
+  for (const [id, arabe, traduction, tafsir] of [
+    ['v1-7', 'صِرَٰطَ ٱلَّذِينَ أَنۡعَمۡتَ عَلَيۡهِمۡ', 'Le chemin de ceux que Tu as comblés de faveurs', 'La voie droite, évoquée précédemment'],
+    ['v2-255', 'ٱللَّهُ لَآ إِلَٰهَ إِلَّا هُوَ ٱلۡحَيُّ ٱلۡقَيُّومُ', 'Point de divinité à part Lui, le Vivant', 'Ni somnolence ni sommeil ne le saisissent en raison de la perfection de Sa vie'],
+    ['v9-1', 'بَرَآءَةٞ مِّنَ ٱللَّهِ وَرَسُولِهِۦٓ', 'Désaveu de la part d’Allah et de Son Messager', 'une déclaration de caducité des pactes'],
+    ['v114-6', 'مِنَ ٱلۡجِنَّةِ وَٱلنَّاسِ', 'soit un djinn, ou un être humain', 'peut être un être humain comme il peut être un djinn'],
+  ]) test(`${id} porte son propre texte et son propre tafsir`, async () => {
+    const verset = (await ouvrir()).locator(`#${id}`);
+    assert.ok((await verset.locator('.ar').textContent()).normalize('NFD').startsWith(arabe.normalize('NFD')));
+    assert.ok((await verset.locator('.fr').textContent()).includes(traduction));
+    assert.ok((await verset.locator('.tafsir').textContent()).includes(tafsir));
+  });
+
+  test('un clic sur la fiche déroule le tafsir, un second le replie', async () => {
+    const verset = (await ouvrir('#s1')).locator('#v1-2');
+    assert.equal(await verset.locator('.tafsir').isVisible(), false);
+    await verset.locator('summary').click();
+    await verset.locator('.tafsir').waitFor({ state: 'visible' });
+    await verset.locator('summary').click();
+    await verset.locator('.tafsir').waitFor({ state: 'hidden' });
+  });
+
+  test('toucher le verset déroule aussi sa fiche, sans ouvrir les autres', async () => {
+    const page = await ouvrir('#s1');
+    await page.locator('#v1-3 .ar').click();
+    assert.deepEqual(await page.locator('details[open]').evaluateAll(d => d.map(e => e.closest('article').id)), ['v1-3']);
+  });
+
+  for (const [geste, selectionner] of [
+    ['glisser', async (page, b) => { await page.mouse.move(b.x + 2, b.y + 12); await page.mouse.down(); await page.mouse.move(b.x + 150, b.y + 12, { steps: 5 }); await page.mouse.up(); }],
+    ['double-cliquer', (page, b) => page.mouse.dblclick(b.x + 20, b.y + 12)],
+    ['triple-cliquer', (page, b) => page.mouse.click(b.x + 20, b.y + 12, { clickCount: 3 })],
+  ]) test(`${geste} pour copier du texte ne déroule rien`, async () => {
+    const page = await ouvrir('#s1');
+    await page.locator('#v1-6 .fr').scrollIntoViewIfNeeded();
+    await selectionner(page, await page.locator('#v1-6 .fr').boundingBox());
+    assert.notEqual(await page.evaluate(() => getSelection().toString().trim()), '');
+    assert.equal(await page.locator('details[open]').count(), 0);
+  });
+
+  for (const [appareil, viewport] of Object.entries({ telephone: TELEPHONE, ordinateur: ORDINATEUR })) {
+    test(`${appareil} : l’accueil, puis une seule sourate, puis retour à la liste`, async () => {
+      const page = await ouvrir('', { viewport });
+      assert.deepEqual(await visibles(page, 'section'), ['accueil']);
+      await page.locator('#sourates a[href="#s36"]').click();
+      assert.deepEqual(await visibles(page, 'section'), ['s36']);
+      await page.locator('#s36 a[href="#sourates"]').click();
+      assert.deepEqual(await visibles(page, 'section'), ['accueil']);
+      // la liste revient à hauteur de la sourate qu'on lisait
+      await page.waitForFunction(() => { const r = document.querySelector('#sourates [aria-current][href="#s36"]').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
+    });
+
+    test(`${appareil} : au milieu d’Al-Baqara, sauter à un autre verset`, async () => {
+      const page = await ouvrir('#v2-100', { viewport });
+      await page.locator('#s2 .barre button').click();
+      await page.locator('#aller-2 a', { hasText: /^255$/ }).click();
+      await page.locator('#aller-2').waitFor({ state: 'hidden' });
+      const haut = await page.locator('#v2-255').evaluate(e => e.getBoundingClientRect().top);
+      assert.ok(haut >= 0 && haut < 150, `#v2-255 est à ${haut} px`);
+    });
+  }
+
+  test('l’accueil propose Al-Fâtiha, puis le dernier verset lu', async () => {
+    const page = await ouvrir('', { viewport: ORDINATEUR });
+    const reprendre = page.locator('#reprendre');
+    assert.equal(await reprendre.getAttribute('href'), '#s1');
+    await page.goto(`file://${__dirname}/coran.html#v2-140`);
+    await page.locator('#v2-142').evaluate(e => scrollTo(0, scrollY + e.getBoundingClientRect().top - 40));
+    await page.waitForFunction(() => localStorage.lecture === 'v2-142');
+    await page.goto('about:blank');
+    await page.goto(`file://${__dirname}/coran.html`);
+    assert.equal(await reprendre.getAttribute('href'), '#v2-142');
+    assert.match(await reprendre.textContent(), /Al-Baqara, verset 142/);
+    await reprendre.click();
+    assert.deepEqual(await visibles(page, 'section'), ['s2']);
+  });
+
+  test('lire et dérouler un tafsir marche sans JavaScript', async () => {
+    const page = await ouvrir('', { javaScriptEnabled: false });
+    await page.locator('#sourates a[href="#s112"]').click();
+    await page.locator('#v112-1 summary').click();
+    await page.locator('#v112-1 .tafsir').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#v1-1').isVisible(), false);
+    // ni champ ni signet : ils seraient sans effet
+    assert.equal(await page.locator('.signet').count(), 0);
+    await page.goto(`file://${__dirname}/coran.html`);
+    assert.equal(await page.locator('#recherche, #favoris').filter({ visible: true }).count(), 0);
+    // les thèmes, eux, n'ont pas besoin de JavaScript
+    const bleu = await teinte(page);
+    await page.locator('#theme summary').click();
+    await page.waitForTimeout(600);  // le volet se déroule
+    await page.getByLabel('Vert').check({ force: true });  // sans JavaScript, Playwright attendrait une image qui ne vient pas
+    assert.notEqual(await teinte(page), bleu);
+  });
+
+  test('chercher un mot trouve tous ses versets, sans accents ni majuscules', async () => {
+    const page = await ouvrir('', { viewport: ORDINATEUR });
+    for (const mot of ['priere', 'coeur', 'patience', 'loi']) {
+      await chercher(page, mot.toUpperCase());
+      while (await page.locator('#trouves button').count()) await page.locator('#trouves button').first().click();
+      // même question posée autrement : on découpe chaque texte en mots
+      const [versets, fiches] = await page.evaluate(mot => {
+        const contient = e => e?.textContent.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/œ/g, 'oe').split(/[^a-z]+/).some(m => m.startsWith(mot));
+        const tous = [...document.querySelectorAll('article')], versets = tous.filter(v => contient(v.querySelector('.fr')));
+        const fiches = tous.filter(v => !versets.includes(v) && (contient(v.querySelector('.tafsir')) || contient(v.querySelector('.notes'))));
+        return [versets, fiches].map(l => l.map(v => v.id).sort());
+      }, mot);
+      assert.ok(versets.length && fiches.length);
+      assert.deepEqual((await liens(page, '#trouves .versets:not(.fiches) a')).sort(), versets);
+      assert.deepEqual((await liens(page, '#trouves .fiches a')).sort(), fiches);
+    }
+  });
+
+  test('le mot exact passe avant ses dérivés : « fer » avant « feront »', async () => {
+    const page = await ouvrir();
+    await chercher(page, 'fer');
+    assert.equal(await page.locator('#trouves mark').first().textContent(), 'fer');
+    await chercher(page, 'نور');
+    assert.equal((await page.locator('#trouves mark').first().textContent()).replace(/\p{M}/gu, ''), 'نور');
+  });
+
+  test('un verset copié-collé en entier se retrouve, avec ses voyelles ou ses renvois', async () => {
+    const page = await ouvrir();
+    for (const [id, classe] of [['v4-4', '.fr'], ['v7-8', '.fr'], ['v2-255', '.ar']]) {
+      await chercher(page, await page.locator(`#${id} ${classe}`).textContent());
+      assert.deepEqual(await liens(page, '#trouves a'), [id]);
+    }
+  });
+
+  test('les extraits n’affichent pas les renvois vers des notes absentes', async () => {
+    const page = await ouvrir();
+    await chercher(page, 'délier les jougs');
+    assert.match(await page.locator('#v2-177 .fr').textContent(), /jougs\[1\]/);
+    assert.match(await page.locator('#trouves [href="#v2-177"]').textContent(), /délier les jougs,/);
+  });
+
+  test('une référence mène à son verset, de quelque façon qu’on l’écrive', async () => {
+    const page = await ouvrir();
+    for (const reference of ['2.255', '(2:255)', 'baqara 255', 'Sourate 2, verset 255', 'Ayat al-Koursi', 'le verset du Trône', 'آية الكرسي', '2:255']) {
+      await chercher(page, reference);
+      assert.deepEqual(await liens(page, '#accueil li a'), ['v2-255'], reference);
+    }
+    await page.locator('#mots').press('Enter');
+    await page.locator('#v2-255').waitFor({ state: 'visible' });
+  });
+
+  test('un passage « 2:255-257 » donne ses trois versets', async () => {
+    const page = await ouvrir();
+    for (const passage of ['2:255-257', 'sourate 2, versets 255 à 257']) {
+      await chercher(page, passage);
+      assert.deepEqual(await liens(page, '#trouves a'), ['v2-255', 'v2-256', 'v2-257'], passage);
+    }
+  });
+
+  test('Entrée mène aussi au verset quand on a déjà des favoris', async () => {
+    const page = await ouvrir('#v1-1');
+    await page.locator('#v1-1 .signet').click();
+    await page.locator('#s1 .barre a').click();
+    await chercher(page, '2:255');
+    await page.locator('#mots').press('Enter');
+    await page.locator('#v2-255').waitFor({ state: 'visible' });
+  });
+
+  test('les petits mots ne cachent aucun verset : « les anges » vaut « anges »', async () => {
+    const page = await ouvrir();
+    const bilans = [];
+    for (const mots of ['anges', 'les anges', 'nous ne pas des anges']) {
+      await chercher(page, mots);
+      bilans.push(await page.locator('#bilan').textContent());
+    }
+    assert.match(bilans[0], /versets/);
+    assert.deepEqual(new Set(bilans).size, 1, bilans.join(' / '));
+  });
+
+  test('depuis le bas de la liste, une recherche montre ses premiers résultats', async () => {
+    const page = await ouvrir();
+    await page.locator('#sourates [href="#s110"]').scrollIntoViewIfNeeded();
+    await chercher(page, 'miséricorde');
+    const premier = await page.locator('#trouves a').first().boundingBox();
+    assert.ok(premier.y > 0 && premier.y < 500, `premier résultat à ${premier.y} px`);
+    // et effacer depuis le bas des résultats ramène en haut des sourates
+    await page.locator('#trouves li').last().scrollIntoViewIfNeeded();
+    await page.getByRole('button', { name: 'Effacer' }).click();
+    await page.waitForFunction(() => { const y = document.querySelector('#titre-sourates').getBoundingClientRect().top; return y > 0 && y < 500; });
+  });
+
+  test('une sourate se retrouve par son nom, son sens ou son numéro', async () => {
+    const page = await ouvrir();
+    for (const [mots, id] of [['kahf', 's18'], ['la caverne', 's18'], ['18', 's18'], ['18:', 's18'], ['الكهف', 's18'], ['sourate al-moulk', 's67'], ['Yassine', 's36'], ['baqarah', 's2'], ['Ach-Chams', 's91'], ['Youssef', 's12'], ['El Hadj', 's22'], ['Mohamed', 's47'], ['Mohammed', 's47'], ['Errahmane', 's55'], ['Al-Lahab', 's111']]) {
+      await chercher(page, mots);
+      assert.deepEqual(await liens(page, '#sourates ol a'), [id], mots);
+    }
+  });
+
+  test('un mot du texte n’est pas pris pour un nom de sourate qui lui ressemble', async () => {
+    const page = await ouvrir();
+    for (const mot of ['Allah', 'fille', 'Moussa', 'facilité', 'année']) {
+      await chercher(page, mot);
+      assert.deepEqual(await liens(page, '#sourates ol a'), [], mot);
+    }
+  });
+
+  test('l’arabe se cherche sans voyelles, dans l’orthographe du clavier', async () => {
+    const page = await ouvrir();
+    for (const [mots, id] of [['ذلك الكتاب', 'v2-2'], ['يقيمون الصلاة', 'v2-3'], ['الليل سرمدا', 'v28-71'], ['أفرأيتم اللات', 'v53-19'], ['يسألونك الأهلة', 'v2-189']]) {
+      await chercher(page, mots);
+      assert.ok((await liens(page, '#trouves a')).includes(id), mots);
+    }
+  });
+
+  test('un résultat du tafsir ouvre la fiche, et le retour ramène aux résultats', async () => {
+    const page = await ouvrir();
+    await chercher(page, 'prière');
+    const lien = page.locator('#trouves .fiches a').nth(12), id = await lien.evaluate(a => a.hash.slice(1));
+    await lien.click();
+    await page.locator(`#${id} .tafsir`).waitFor({ state: 'visible' });
+    await page.locator(`#${id} .signet`).click();
+    await page.locator(`section:has(#${id}) .barre a`).click();
+    const sousLesYeux = () => page.waitForFunction(id => { const r = document.querySelector(`#trouves [href="#${id}"]`).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }, id);
+    await sousLesYeux();
+    assert.equal(await page.locator('#mots').inputValue(), 'prière');
+    // avec la touche Retour du téléphone aussi
+    await lien.click();
+    await page.locator(`#${id}`).waitFor({ state: 'visible' });
+    await page.goBack();
+    await sousLesYeux();
+  });
+
+  test('sans résultat la page le dit, et effacer ramène les 114 sourates', async () => {
+    const page = await ouvrir();
+    await chercher(page, '<img src=x onerror=alert(1)>zzz');
+    assert.match(await page.locator('#bilan').textContent(), /Aucun résultat/);
+    assert.equal((await liens(page, '#accueil li a')).length, 0);
+    await page.getByRole('button', { name: 'Effacer' }).click();
+    await page.waitForFunction(() => [...document.querySelectorAll('#sourates li')].every(li => li.checkVisibility()));
+    assert.equal(await page.locator('#trouves').isVisible(), false);
+    assert.deepEqual(page.erreurs, []);
+  });
+
+  test('un signet garde le verset en favori après fermeture, un second appui le retire', async () => {
+    const page = await ouvrir('#v2-255');
+    const signet = p => p.locator('#v2-255 .signet');
+    await signet(page).click();
+    assert.equal(await signet(page).getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('details[open]').count(), 0);
+    const contexte = page.context();
+    await page.close();
+    const demain = await contexte.newPage();
+    await demain.goto(`file://${__dirname}/coran.html`);
+    await demain.locator('#favoris summary').click();
+    assert.equal(await demain.locator('#avis').isVisible(), false);
+    assert.match(await demain.locator('#favoris li').textContent(), /Al-Baqara, verset 255.*Point de divinité/s);
+    await demain.locator('#favoris a').click();
+    await signet(demain).click();
+    assert.equal(await signet(demain).getAttribute('aria-pressed'), 'false');
+    await demain.locator('#s2 .barre a').click();
+    assert.equal(await demain.locator('#favoris li').count(), 0);
+  });
+
+  test('un favori retiré depuis la liste par erreur se remet aussitôt', async () => {
+    const page = await ouvrir('#v1-2');
+    await page.locator('#v1-2 .signet').click();
+    await page.locator('#s1 .barre a').click();
+    await page.locator('#favoris summary').click();
+    const signet = page.locator('#favoris .signet');
+    await signet.click();
+    assert.equal(await page.evaluate(() => localStorage.favoris), '');
+    await signet.click();
+    assert.equal(await page.evaluate(() => localStorage.favoris), 'v1-2');
+  });
+
+  test('ouvrir le site ne réécrit jamais les favoris : une lecture en retard ne peut pas les effacer', async () => {
+    const page = await ouvrir();
+    await page.addInitScript(() => {
+      const vraie = localStorage;
+      window.ecrits = [];
+      Object.defineProperty(window, 'localStorage', { value: new Proxy(vraie, {
+        get: (_, cle) => vraie[cle],
+        set: (_, cle, valeur) => { window.ecrits.push(cle); vraie[cle] = valeur; return true; },
+      }) });
+    });
+    await page.reload();
+    const ecrits = await page.evaluate(() => window.ecrits);
+    assert.ok(ecrits.length && !ecrits.includes('favoris'), `écrits : ${ecrits}`);
+  });
+
+  test('des favoris illisibles n’empêchent rien', async () => {
+    const page = await ouvrir();
+    await page.evaluate(() => { localStorage.favoris = 'v999-1 <b> v1-1'; });
+    await page.reload();
+    assert.match(await page.locator('#favoris summary').textContent(), /1 verset/);
+    assert.deepEqual(page.erreurs, []);
+  });
+
+  test('l’onglet des thèmes, en haut à droite de l’accueil, change tout le site et retient le choix', async () => {
+    const page = await ouvrir();
+    const onglet = await page.locator('#theme').boundingBox();
+    assert.ok(onglet.y === 0 && onglet.x > 390 / 2 && onglet.x + onglet.width <= 390 && onglet.height >= 44);
+    await page.locator('#theme summary').click();
+    assert.deepEqual((await page.locator('#theme label').allTextContents()).map(n => n.trim()), ['Bleu', 'Vert', 'Rose (pour Manel)']);
+    const teintes = [await teinte(page)];
+    for (const nom of ['Vert', 'Rose (pour Manel)']) {
+      await choisir(page, nom);
+      teintes.push(await teinte(page));
+    }
+    assert.equal(new Set(teintes).size, 3);
+    const contexte = page.context();
+    await page.close();
+    const demain = await contexte.newPage();
+    await demain.goto(`file://${__dirname}/coran.html#s36`);
+    assert.equal(await teinte(demain), teintes[2]);
+    // la barre du navigateur suit, y compris quand le téléphone passe en mode nuit
+    const barre = () => demain.locator('[name=theme-color]').evaluateAll(m => [...new Set(m.map(e => e.content))]);
+    assert.deepEqual(await barre(), [teintes[2]]);
+    await demain.emulateMedia({ colorScheme: 'dark' });
+    await demain.waitForFunction(jour => document.querySelector('[name=theme-color]').content !== jour, teintes[2]);
+    assert.deepEqual(await barre(), [await teinte(demain)]);
+    assert.equal(await visibles(demain, '#theme').then(v => v.length), 0);
+    await demain.locator('#s36 .barre a').click();
+    assert.equal(await demain.getByLabel('Rose (pour Manel)', { exact: true }).isChecked(), true);
+  });
+
+  test('l’onglet des thèmes se referme quand on touche ailleurs', async () => {
+    const page = await ouvrir();
+    await page.locator('#theme summary').click();
+    await page.locator('#theme label').last().click();
+    assert.equal(await page.locator('#theme[open]').count(), 1);  // on peut comparer les thèmes sans rouvrir
+    await page.locator('#accueil h1').click();
+    assert.equal(await page.locator('#theme[open]').count(), 0);
+  });
+
+  test('le thème choisi s’affiche d’emblée, sans éclair bleu, même sur un appareil lent', async () => {
+    const page = await ouvrir();
+    await page.locator('#theme summary').click();
+    await choisir(page, 'Vert');
+    const vert = await teinte(page), demain = await page.context().newPage();
+    await demain.addInitScript(() => {
+      window.vues = new Set();
+      (function voir() {
+        if (document.body) vues.add(getComputedStyle(document.body).backgroundColor);
+        requestAnimationFrame(voir);
+      })();
+    });
+    await (await page.context().newCDPSession(demain)).send('Emulation.setCPUThrottlingRate', { rate: 6 });
+    await demain.goto(`file://${__dirname}/coran.html`);
+    assert.deepEqual(await demain.evaluate(() => [...vues]), [vert]);
+  });
+
+  for (const colorScheme of ['light', 'dark'])
+    test(`${colorScheme === 'light' ? 'de jour' : 'de nuit'}, chaque thème reste lisible`, async () => {
+      const page = await ouvrir('', { colorScheme });
+      await page.locator('#theme summary').click();
+      for (const theme of await page.locator('#theme input').all()) {
+        await theme.check();
+        await page.waitForFunction(id => (document.documentElement.className || 'bleu') === id, await theme.getAttribute('id'));
+        const faibles = await page.evaluate(() => {
+          const sonde = document.body.appendChild(document.createElement('i'));
+          const clarte = nom => {
+            // l'arche : son point le plus vif, le ciel à 55 % sur la niche
+            sonde.style.color = nom === 'arche' ? 'color-mix(in srgb, var(--ciel) 55%, var(--niche))' : `var(--${nom})`;
+            const couleur = getComputedStyle(sonde).color, echelle = couleur.startsWith('color(') ? 1 : 255;
+            const [r, v, b] = couleur.match(/[\d.]+/g).map(c => (c /= echelle) <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+            return .2126 * r + .7152 * v + .0722 * b;
+          };
+          const contraste = (a, b) => { const [x, y] = [clarte(a), clarte(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+          return [
+            ...['feuille', 'carte', 'fiche'].flatMap(fond => ['titre', 'texte', 'sourdine', 'or-lisible'].map(encre => [encre, fond])),
+            ...['niche', 'arche'].flatMap(fond => ['titre-niche', 'sur-niche', 'or-vif'].map(encre => [encre, fond])),
+          ].map(([a, b]) => [`${a} sur ${b}`, +contraste(a, b).toFixed(1)]).filter(([, c]) => c < 4.5);
+        });
+        assert.deepEqual(faibles, [], await theme.getAttribute('id'));
+      }
+    });
+
+  test('la navigation marche aussi dans l’aperçu d’une appli (page insérée dans un cadre)', async () => {
+    const page = await ouvrir();
+    await page.goto('about:blank');
+    await page.evaluate(html => new Promise(pret => {
+      const cadre = document.body.appendChild(document.createElement('iframe'));
+      cadre.sandbox = 'allow-scripts';
+      cadre.onload = () => pret();
+      cadre.srcdoc = html;
+    }), readFileSync(`${__dirname}/coran.html`, 'utf8'));
+    const cadre = page.frameLocator('iframe');
+    await cadre.locator('#sourates a[href="#s36"]').click();
+    await cadre.locator('#v36-1').waitFor({ state: 'visible', timeout: 3000 });
+    assert.equal(await cadre.locator('#accueil').isVisible(), false);
+    // le stockage y est refusé : le favori vaut pour la visite, et la page prévient
+    await cadre.locator('#v36-1 .signet').click();
+    await cadre.locator('#s36 .barre a').click();
+    assert.match(await cadre.locator('#reprendre').textContent(), /Yâ-Sîn, verset 1/);
+    await cadre.locator('#favoris summary').click();
+    assert.equal(await cadre.locator('#favoris li').count(), 1);
+    assert.equal(await cadre.locator('#avis').isVisible(), true);
+  });
+
+  test('la basmala ouvre 112 sourates : ni Al-Fâtiha (verset 1), ni At-Tawba', async () => {
+    const page = await ouvrir();
+    const sans = await page.evaluate(() => [...document.querySelectorAll('section[id^=s]')].filter(s => !s.querySelector('.basmala')).map(s => s.id));
+    assert.deepEqual(sans, ['s1', 's9']);
+  });
+
+  test('on enchaîne d’une sourate à l’autre, sans lien mort aux extrémités', async () => {
+    const page = await ouvrir();
+    const suites = await page.evaluate(() => ['s1', 's2', 's114'].map(s => [...document.querySelectorAll(`#${s} .suite a`)].map(a => a.rel + a.getAttribute('href'))));
+    assert.deepEqual(suites, [['next#s2'], ['next#s3', 'prev#s1'], ['prev#s113']]);
+    const morts = await page.evaluate(() => [...document.querySelectorAll('a[href^="#"]')].map(a => a.getAttribute('href').slice(1)).filter(id => !document.getElementById(id)));
+    assert.deepEqual(morts, []);
+  });
+
+  test('aucune requête réseau, aucune erreur', async () => {
+    const page = await ouvrir('#s2');
+    await page.evaluate(() => document.fonts.ready);
+    assert.deepEqual(page.requetes.filter(u => !/^(file|data):/.test(u)), []);
+    assert.deepEqual(page.erreurs, []);
+    assert.deepEqual(await page.evaluate(() => [...document.fonts].filter(f => f.status === 'error').length), 0);
+  });
+
+  test('les polices embarquées servent vraiment à l’affichage', async () => {
+    const page = await ouvrir('#s2');
+    await page.evaluate(() => document.fonts.ready);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('DOM.enable');
+    await cdp.send('CSS.enable');
+    const { root } = await cdp.send('DOM.getDocument');
+    for (const selector of ['#s2 h2', '#v2-2 .ar', '#v2-2 .fr', '#v2-2 summary']) {
+      const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+      const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+      assert.ok(fonts.length && fonts.every(f => f.isCustomFont), `${selector} : ${fonts.map(f => f.familyName)}`);
+    }
+  });
+
+  test('rien ne déborde ni n’est rogné à 360 px, toutes fiches déroulées', async () => {
+    const page = await ouvrir('', { viewport: { width: 360, height: 740 } });
+    await page.evaluate(() => { localStorage.favoris = 'v2-255 v2-282'; });
+    await page.reload();
+    await chercher(page, 'aumône');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 360);
+    await page.locator('#mots').fill('');
+    await page.locator('#favoris').waitFor({ state: 'visible' });
+    const fautes = await page.evaluate(() => [...document.querySelectorAll('section')].flatMap(section => {
+      location.hash = section.id;
+      section.querySelectorAll('details').forEach(d => { d.open = true; });
+      const { scrollWidth } = document.documentElement;
+      const rognes = [...section.querySelectorAll('article')].filter(a => a.scrollWidth > a.clientWidth).map(a => a.id);
+      return scrollWidth > 360 ? [`${section.id} : ${scrollWidth} px`, ...rognes] : rognes;
+    }));
+    assert.deepEqual(fautes, []);
+  });
+
+  test('l’accueil est vivant, la lecture reste calme, et rien ne bouge si l’appareil le demande', async () => {
+    const mouvements = async reducedMotion => {
+      const page = await ouvrir('', { reducedMotion });
+      const compter = () => page.evaluate(() => {
+        const tous = document.getAnimations();
+        return { brefs: tous.length > 0, sansFin: tous.some(a => a.effect.getTiming().iterations === Infinity) };
+      });
+      const accueil = await compter();
+      await page.evaluate(() => { location.hash = '#v2-255'; });
+      await page.locator('#v2-255 summary').click();
+      const lecture = await compter();
+      await page.evaluate(() => { document.getElementById('vert').click(); });
+      await page.waitForFunction(() => document.documentElement.className === 'vert');
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+      return [accueil, lecture, await compter()];
+    };
+    const brefs = { brefs: true, sansFin: false }, rien = { brefs: false, sansFin: false };
+    assert.deepEqual(await mouvements('no-preference'), [{ brefs: true, sansFin: true }, brefs, brefs]);
+    assert.deepEqual(await mouvements('reduce'), [rien, rien, rien]);
+  });
+
+  test('le nouveau thème s’étend depuis l’onglet, et le dernier choisi gagne', async () => {
+    const page = await ouvrir();
+    await page.locator('#theme summary').click();
+    const etendues = () => page.evaluate(() => document.getAnimations().filter(a => a.animationName === 'eclore').length);
+    await page.locator('#vert').click();
+    await page.waitForFunction(() => document.getAnimations().some(a => a.animationName === 'eclore'));
+    await page.evaluate(() => ['rose', 'vert', 'bleu', 'rose'].forEach(id => document.getElementById(id).click()));
+    await page.waitForFunction(() => document.documentElement.className === 'rose' && !document.getAnimations().some(a => a.animationName === 'eclore'));
+    assert.deepEqual([await etendues(), await teinte(page), await page.evaluate(() => localStorage.theme)], [0, 'rgb(255, 199, 228)', 'rose']);
+    assert.deepEqual(page.erreurs, []);
+  });
+
+  test('en ligne, le site et ses favoris s’ouvrent sans connexion, sans retélécharger à chaque fois', async t => {
+    const site = await heberger();
+    t.after(site.couper);
+    const page = await site.ouvrir('#v2-255');
+    await page.locator('#v2-255 .signet').click();
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.close();
+    const demande = once(site.serveur, 'page', { signal: AbortSignal.timeout(10_000) });
+    await site.ouvrir();
+    assert.deepEqual(await demande, [304]);
+    site.couper();
+    const avion = await site.ouvrir('#v2-255');
+    assert.deepEqual(await visibles(avion, 'section'), ['s2']);
+    assert.equal(await avion.locator('#v2-255 .signet').getAttribute('aria-pressed'), 'true');
+  });
+
+  test('en ligne, une nouvelle version arrive à l’ouverture suivante et garde les favoris', async t => {
+    const site = await heberger();
+    t.after(site.couper);
+    const page = await site.ouvrir('#v2-255');
+    await page.locator('#v2-255 .signet').click();
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    site.page = site.page.replace('<title>', '<title>Nouveau : ');
+    await page.reload();
+    await page.waitForFunction(async () => (await (await caches.match('./')).text()).includes('Nouveau : '));
+    await page.reload();
+    assert.match(await page.title(), /^Nouveau : /);
+    assert.equal(await page.locator('#v2-255 .signet').getAttribute('aria-pressed'), 'true');
+  });
+
+  test('en ligne, le site s’installe sur l’écran d’accueil avec son nom et son icône', async t => {
+    const site = await heberger();
+    t.after(site.couper);
+    const page = await site.ouvrir();
+    const cdp = await site.contexte.newCDPSession(page);
+    const { errors, data } = await cdp.send('Page.getAppManifest');
+    assert.deepEqual(errors, []);
+    const { name, icons: [icone], display, start_url } = JSON.parse(data);
+    assert.deepEqual([name, display, new URL(start_url, page.url()).href], ['Le Coran et son tafsir', 'standalone', site.adresse]);
+    const taille = src => page.evaluate(async src => { const i = new Image(); i.src = src; await i.decode(); return `${i.naturalWidth}x${i.naturalHeight}`; }, src);
+    assert.equal(await taille(icone.src), icone.sizes);
+    // l'iPhone lit la sienne à part
+    assert.equal(await page.locator('[rel=apple-touch-icon]').getAttribute('href').then(taille), icone.sizes);
+  });
+});

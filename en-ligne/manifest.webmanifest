@@ -1,0 +1,10 @@
+{
+  "name": "Le Coran et son tafsir",
+  "short_name": "Coran",
+  "lang": "fr",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0e2547",
+  "theme_color": "#0e2547",
+  "icons": [{ "src": "icone.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }]
+}

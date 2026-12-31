@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coran et tafsir</title>
+<meta name="theme-color" content="#0e2547" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1c38" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Cpath fill='%23dcb16d' stroke='%230e2547' stroke-width='3' d='{{etoile}}'/%3E%3C/svg%3E">
+<script>try { document.documentElement.className = localStorage.theme ?? ''; } catch { /* stockage refusé : bleu */ }</script>
+<style>
+{{polices}}
+
+:root {
+  color-scheme: light dark;
+  --niche: #0e2547; --sur-niche: #e4eaf5; --titre-niche: #fff; --or-vif: #f6d795; --or: #dcb16d;   --arche: #fbe6b5; --arche-bas: #dcb16d; --ciel: #2b5599; --lueur: #6d9be6; --cuir: #22467f; --ombre: rgb(3 9 22 / .6);
+  --feuille: #fbf8f1; --carte: #fff; --filet: #ece3d1; --fiche: #fcf3df;
+  --titre: #0e2547; --texte: #2d3b57; --sourdine: #626d85; --or-lisible: #8f6218; --marque: rgb(220 177 109 / .55);
+  --serif: "Source Serif", Georgia, serif; --sans: "Source Sans", system-ui, sans-serif;
+  --etoile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Cpath fill='%23dcb16d' fill-opacity='.06' stroke='%23c9974d' stroke-width='.9' stroke-linejoin='round' d='{{etoile}}'/%3E%3C/svg%3E");
+  --girih: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cpath fill='none' stroke='%23dcb16d' d='{{girih}}'/%3E%3C/svg%3E") center top;
+  --image-cuir: url({{cuir}}); --image-dorure: url({{dorure}});
+}
+/* Vert, palette « Midnight Emerald » : 071d16 0e3b2e 174d38 2e7d5b 5ebe97 d6f7e8 */
+:root:is(.vert, :not([class]):has(#vert:checked)) {
+  --niche: #0e3b2e; --sur-niche: #d6f7e8;   --ciel: #2e7d5b; --lueur: #5ebe97; --cuir: #1f6a4c; --ombre: rgb(3 18 13 / .6);
+  --feuille: #f1fbf6; --filet: #c5e8d8; --fiche: #e1f8ee;
+  --titre: #0e3b2e; --texte: #26493c; --sourdine: #4f7263; --or-lisible: #2e7d5b; --marque: rgb(94 190 151 / .4);
+}
+/* Rose, palette ff5ca8 ff7db9 ffa6d0 ffc7e4 ffe3f1 fff5fa : tout y est clair, l'encre est donc prune, même sur la niche */
+:root:is(.rose, :not([class]):has(#rose:checked)) {
+  --niche: #ffc7e4; --sur-niche: #6e1c47; --titre-niche: #4a0a2c; --or-vif: #8a0d4a; --or: #ff5ca8;   --arche: #fff; --arche-bas: #fff; --ciel: #ff7db9; --lueur: #fff5fa; --cuir: #ff5ca8; --fard: rgb(255 92 168 / .35); --eclat: brightness(1.5) saturate(.6); --ombre: rgb(110 10 60 / .35);
+  --feuille: #fff5fa; --filet: #ffc7e4; --fiche: #ffe3f1; --voile: rgb(45 5 26 / .6);
+  --titre: #5a0f36; --texte: #5c2c45; --sourdine: #8a4a6b; --or-lisible: #b8226c; --marque: rgb(255 125 185 / .45);
+  --etoile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Cpath fill='%23ff7db9' fill-opacity='.06' stroke='%23ff5ca8' stroke-width='.9' stroke-linejoin='round' d='{{etoile}}'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --niche: #0c1c38;
+    --feuille: #171d2b; --carte: #202839; --filet: #313c54; --fiche: #2b3040;
+    --titre: #f7e9c9; --texte: #d5dae5; --sourdine: #9ca8bf; --or-lisible: #ecc983; --marque: rgb(220 177 109 / .35);
+  }
+  :root:is(.vert, :not([class]):has(#vert:checked)) {
+    --feuille: #071d16; --carte: #0e3b2e; --filet: #1e5a43; --fiche: #154934;
+    --titre: #d6f7e8; --texte: #cbe8db; --sourdine: #96cdb5; --or-lisible: #5ebe97; --marque: rgb(94 190 151 / .3);
+  }
+  :root:is(.rose, :not([class]):has(#rose:checked)) {
+    --niche: #5a1038; --sur-niche: #ffe3f1; --titre-niche: #fff; --or-vif: #ffe3f1;
+    --arche: #ffe3f1; --arche-bas: #ff7db9; --ciel: #ff5ca8; --lueur: #ff7db9;
+    --feuille: #240d1a; --carte: #371728; --filet: #5b2a44; --fiche: #48203a;
+    --titre: #ffe3f1; --texte: #f3d3e3; --sourdine: #d79bb9; --or-lisible: #ff7db9; --marque: rgb(255 92 168 / .4);
+  }
+}
+
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { background: var(--niche); color: var(--texte); font: 1.0625rem/1.5 var(--sans); }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--or-lisible); outline-offset: 2px; }
+.niche :focus-visible, .barre :focus-visible, #theme:not([open]) :focus-visible { outline-color: var(--or-vif); }
+h1, h2 { font-family: var(--serif); font-weight: 500; line-height: 1.15; letter-spacing: -.01em; text-wrap: balance; }
+.ar { font-family: Hafs, serif; font-weight: 400; direction: rtl; }
+/* Chevron commun ; chaque usage l'oriente avec --sens */
+.barre a::before, #reprendre::after, summary::after, .suite a::after {
+  content: ""; flex: none; width: .5em; height: .5em; margin: .25em;
+  border: solid; border-width: 2px 2px 0 0; rotate: var(--sens, 45deg);
+}
+
+/* L'ancre de l'adresse choisit la page affichée : la lecture marche sans JavaScript. */
+@supports selector(:has(a)) {
+  section:not(#accueil, :target, :has(:target)) { display: none; }
+  body:has(:target) #accueil:not(:has(:target)) { display: none; }
+}
+
+/* Niche : le grand panneau du thème et son arche */
+.niche {
+  position: relative; isolation: isolate; overflow: hidden;
+  padding: 1.5rem 2.5rem 4rem; text-align: center; color: var(--sur-niche);
+}
+.niche::before {
+  content: ""; position: absolute; inset: 0; z-index: -2; opacity: .06; background: var(--girih);
+}
+/* Sur téléphone, les montants de l'arche s'alignent sur le bord des cartes */
+.arche {
+  position: absolute; z-index: -1; top: 1rem; left: 50%; translate: -50%; width: min(100% + 2.4rem, 30rem); height: calc(100% - 1rem);
+  -webkit-mask-image: linear-gradient(#000 35%, transparent 80%); mask-image: linear-gradient(#000 35%, transparent 80%);
+}
+.niche h1, .niche h2 { color: var(--titre-niche); font-size: 2.125rem; }
+/* La lumière tombe du haut de l'arche ; c'est elle qui bouge, pas le livre */
+#accueil .niche::after {
+  content: ""; position: absolute; z-index: -1; top: 1rem; left: 50%; translate: -50%; width: min(100%, 30rem); height: 34rem;
+  background: radial-gradient(50% 50%, color-mix(in srgb, var(--lueur) 42%, transparent), transparent);
+}
+/* Le livre : un cuir gris teinté par le thème, et sa dorure posée dessus */
+.livre { position: relative; aspect-ratio: 640 / 887; width: min(10.75rem, 45vw); margin: 8.75rem auto 1.875rem; background: linear-gradient(transparent 80%, var(--ombre)); box-shadow: 0 2.25rem 2.5rem -1rem var(--ombre), 0 .5rem 1rem -.25rem var(--ombre); }
+.livre::before, .livre::after, .livre i { content: ""; position: absolute; inset: 0; }
+.livre::before {
+  background: linear-gradient(var(--fard, transparent) 0 0), var(--image-cuir) 0 0 / 100% 100%, var(--cuir); background-blend-mode: normal, multiply;
+  -webkit-mask: var(--image-cuir) 0 0 / 100% 100%; mask: var(--image-cuir) 0 0 / 100% 100%;
+}
+.livre::after { background: var(--image-dorure) 0 0 / 100% 100%; filter: var(--eclat, none); }
+/* Un reflet qui ne touche que l'or */
+.livre i { z-index: 1; overflow: hidden; -webkit-mask: var(--image-dorure) 0 0 / 100% 100%; mask: var(--image-dorure) 0 0 / 100% 100%; }
+.livre i::before { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 25%, #fffbe9 50%, transparent 75%); transform: translateX(-110%); }
+.poussiere i { position: absolute; top: 24rem; width: 2px; height: 2px; border-radius: 50%; background: var(--arche); opacity: 0; }
+.niche h1 { max-width: 16rem; margin-inline: auto; }
+.niche > p { margin: .75rem auto 0; max-width: 19rem; text-wrap: balance; opacity: .85; }
+
+#reprendre {
+  --sens: 45deg;
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  max-width: 19rem; margin: 2rem auto 0; padding: .85rem 1.25rem; text-align: start; font-size: .9375rem;
+  border: 1px solid color-mix(in srgb, var(--or) 60%, transparent); border-radius: .875rem;
+}
+#reprendre:hover { background: color-mix(in srgb, var(--or) 12%, transparent); }
+#reprendre::after { color: var(--or-vif); }
+#reprendre b { display: block; font: 500 1.25rem/1.3 var(--serif); color: var(--titre-niche); }
+
+.niche .ar { display: block; color: var(--or-vif); font-size: 4rem; line-height: 1.5; }
+.niche .ar small { display: block; font-size: 1.875rem; line-height: 1.3; margin: 4rem 0 .75rem; }
+.niche .sens { font: 1.25rem/1.3 var(--serif); color: var(--or-vif); margin-top: .35rem; }
+
+/* Feuille ivoire posée sur la niche */
+.feuille {
+  position: relative; background: var(--feuille); min-height: 70vh;
+  border-radius: 1.5rem 1.5rem 0 0; margin-top: -1.5rem; padding: 1.75rem 1.125rem 3rem;
+  box-shadow: 0 -1px color-mix(in srgb, var(--or) 55%, transparent);
+}
+.feuille > * { max-width: 46rem; margin-inline: auto; }
+.num {
+  display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem;
+  background: var(--etoile) center / contain no-repeat; color: var(--titre); font: 400 .875rem var(--sans);
+}
+
+/* Liste des sourates */
+#accueil .feuille { min-height: 100vh; }
+#accueil .feuille > * { max-width: none; }
+#accueil h2 { color: var(--titre); font-size: 1.625rem; margin: 1.5rem .25rem 1rem; }
+ol, .versets { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: .625rem; }
+ol { column-gap: 2.5rem; row-gap: 0; }
+.versets a { height: 100%; background: var(--carte); border: 1px solid var(--filet); border-radius: .875rem; }
+ol a { display: grid; grid-template-columns: auto 1fr auto; column-gap: .875rem; align-items: center; height: 100%; padding: .9rem .25rem; border-bottom: 1px solid var(--filet); }
+ol .num { grid-row: span 2; }
+ol b { font: 500 1.125rem/1.25 var(--serif); color: var(--titre); align-self: end; }
+ol small { grid-column: 2; font-size: .9375rem; line-height: 1.3; color: var(--sourdine); align-self: start; }
+ol .ar { grid-area: 1 / 3 / span 2; font-size: 1.75rem; line-height: 1.7; color: var(--or-lisible); }
+.versets a:hover { border-color: var(--or); }
+ol a:hover, ol a[aria-current] { background: linear-gradient(90deg, transparent, var(--fiche) 20% 80%, transparent); }
+footer { padding: 2.5rem .25rem 0; font-size: .9375rem; color: var(--sourdine); }
+footer a { text-decoration: underline; }
+
+/* Recherche : le champ reste en haut pendant qu'on parcourt la liste */
+#recherche { position: sticky; top: .75rem; z-index: 1; scroll-margin-top: .75rem; }
+#recherche::before {
+  content: ""; position: absolute; z-index: -1; inset: -.75rem -.5rem -.75rem; background: linear-gradient(var(--feuille) 80%, transparent);
+}
+#recherche svg { width: 1.25rem; height: 1.25rem; display: block; fill: none; stroke: var(--or-lisible); stroke-width: 2; stroke-linecap: round; }
+#recherche > svg { position: absolute; left: 1.125rem; top: 1rem; pointer-events: none; }
+#recherche button { position: absolute; right: 0; top: 0; padding: 1rem; }
+#mots:placeholder-shown { padding-right: 1rem; }
+#mots:placeholder-shown + button { display: none; }
+#mots {
+  display: block; width: 100%; height: 3.25rem; padding: 0 3.25rem 0 3.125rem; font: inherit; color: var(--titre);
+  background: var(--carte); border: 1px solid var(--filet); border-radius: .875rem; -webkit-appearance: none; appearance: none;
+}
+#mots:focus-visible { outline-width: 2px; outline-offset: -1px; }
+#mots::placeholder { color: var(--sourdine); opacity: 1; }
+#mots::-webkit-search-cancel-button { display: none; }
+#bilan { padding: .75rem .25rem 0; color: var(--sourdine); }
+#bilan:empty { display: none; }
+
+/* Favoris et résultats : des cartes qui mènent au verset */
+.versets li { position: relative; }
+.versets a { display: block; padding: .8rem 1.125rem .9rem; }
+.fiches a { background: var(--fiche); }
+.versets b { font: 600 1.0625rem/1.5 var(--serif); color: var(--titre); }
+.versets span {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; text-wrap: pretty; font: 1rem/1.55 var(--serif);
+}
+.versets .ar { font: 1.5rem/2 Hafs, serif; -webkit-line-clamp: 2; }
+.versets button:not(.signet) {
+  width: 100%; height: 100%; min-height: 3.25rem; border: 1px solid var(--filet); border-radius: .875rem; color: var(--titre); font-weight: 600;
+}
+mark { color: inherit; background: linear-gradient(transparent 60%, var(--marque) 60%); }
+.ar mark { background: linear-gradient(transparent 56%, var(--marque) 56% 84%, transparent 84%); }
+#favoris { margin-top: .75rem; overflow: hidden; border-width: 1px; border-radius: .875rem; }
+#favoris:not([open]) { background: var(--carte); }
+#favoris summary { font: 500 1.125rem var(--serif); }
+#favoris small { font: .9375rem var(--sans); color: var(--sourdine); }
+#favoris summary::after { margin-left: auto; }
+#favoris p { padding: 0 1.25rem 1.125rem; }
+#favoris ul:not(:empty) { padding: 0 .75rem .75rem; }
+#favoris ul:not(:empty) + p { display: none; }
+#favoris li a { padding-right: 3.5rem; }
+
+/* Le signet : un ruban qui pend sous le verset, et descend quand on le pose */
+.signet { float: right; display: grid; place-items: start center; width: 3.25rem; height: 3.25rem; padding: 0; overflow: hidden; }
+.signet svg, summary svg { width: 1.125rem; height: 2rem; fill: none; stroke: var(--or-lisible); stroke-width: 1; }
+.signet svg { translate: 0 -.5rem; }
+.signet:hover svg { translate: 0 -.25rem; }
+.signet[aria-pressed=true] svg { translate: none; fill: var(--or); }
+.versets .signet { position: absolute; top: 0; right: .25rem; }
+summary svg { flex: none; align-self: flex-start; margin: -.25rem .25rem 0 0; fill: var(--or); }
+
+/* L'onglet des thèmes pend du haut de l'accueil */
+#theme {
+  position: absolute; z-index: 2; top: 0; right: 1rem; overflow: hidden; color: var(--titre);
+  border: solid color-mix(in srgb, var(--or) 45%, transparent); border-width: 0 1px 1px; border-radius: 0 0 .875rem .875rem;
+}
+#theme:not([open]) { background: var(--niche); color: var(--or-vif); }
+#theme summary { min-height: 2.75rem; padding: 0 1rem; color: inherit; font-size: .9375rem; }
+#theme summary::after { color: inherit; margin-left: auto; }
+#theme label { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; padding: 0 1.25rem 0 1rem; cursor: pointer; }
+#theme label:last-child { margin-bottom: .5rem; }
+#theme input { -webkit-appearance: none; appearance: none; width: 1.5rem; height: 1.5rem; border: 2px solid var(--carte); border-radius: 50%; box-shadow: 0 0 0 1px var(--filet); }
+#theme :checked { box-shadow: 0 0 0 2px var(--or-lisible); }
+#bleu { background: #2b5599; }
+#vert { background: #2e7d5b; }
+#rose { background: #ff5ca8; }
+
+/* Barre de navigation, toujours sous la main */
+.barre {
+  position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline;
+  padding: .25rem .5rem; background: var(--niche); color: var(--sur-niche);
+}
+.barre a, .barre button { padding: .6rem .5rem; }
+.barre a { --sens: -135deg; display: flex; align-items: baseline; }
+.barre b { font: 600 1.125rem var(--serif); color: var(--titre-niche); }
+.barre button { grid-column: 3; justify-self: end; color: var(--or-vif); }
+
+/* Saut de verset : volet en bas sur téléphone, fenêtre centrée sur ordinateur */
+.aller { background: var(--carte); color: var(--titre); border: 0; padding: 1.5rem 1rem 2rem; }
+.aller:popover-open { inset: auto 0 0; width: 100%; max-width: none; max-height: 75vh; margin: 0; border-radius: 1.75rem 1.75rem 0 0; }
+.aller::backdrop { background: var(--voile, rgb(5 13 29 / .6)); }
+.aller b { font: 600 1.25rem var(--serif); }
+.aller p { display: grid; grid-template-columns: repeat(auto-fill, minmax(3rem, 1fr)); gap: .375rem; margin-top: 1rem; }
+.aller a { display: grid; place-items: center; height: 3rem; background: var(--etoile) center / contain no-repeat; font: 600 .875rem var(--sans); }
+.aller a:hover { color: var(--or-lisible); }
+
+/* Un verset, une carte */
+.basmala {
+  text-align: center; color: var(--titre); font-size: 2rem; line-height: 1.9; padding-bottom: 2rem; margin-bottom: 1.5rem;
+  background: var(--etoile) center bottom / 1.375rem 1.375rem no-repeat,
+    linear-gradient(90deg, transparent, var(--or) 44%, transparent 44% 56%, var(--or) 56%, transparent) center bottom .625rem / 16rem 1px no-repeat;
+}
+article {
+  margin-block: 1rem; overflow: hidden; scroll-margin-top: 4rem;
+  background: var(--carte); border: 1px solid var(--filet); border-radius: 1rem;
+}
+article .num { float: left; margin: 1.05rem 1rem 0; }
+article > .ar { color: var(--titre); font-size: 1.875rem; line-height: 2.15; padding: .6rem 1.25rem 0; }
+article > .ar span { color: var(--or-lisible); }
+.fr { clear: both; padding: .4rem 1.25rem 1.35rem; font: 1.125rem/1.6 var(--serif); }
+sup { font-size: .7em; line-height: 1; color: var(--sourdine); }
+
+/* La fiche se déroule sous le verset */
+details { border: 0 solid var(--filet); border-top-width: 1px; }
+summary {
+  --sens: 135deg;
+  display: flex; align-items: center; gap: .5rem; min-height: 3.25rem; padding: .25rem 1.25rem;
+  color: var(--titre); font-weight: 500; cursor: pointer;
+}
+summary::-webkit-details-marker { display: none; }
+summary:focus-visible, .signet:focus-visible { outline-offset: -3px; border-radius: 1.25rem; }
+summary::after { color: var(--or-lisible); translate: 0 -.15em; }
+::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+summary:hover, [open] { background: var(--fiche); }
+[open] > summary { --sens: -45deg; }
+[open] > summary::after { translate: 0 .15em; }
+.tafsir, .notes { padding: .25rem 1.25rem 1.35rem; font: 1.0625rem/1.65 var(--serif); white-space: pre-line; }
+.notes { padding-top: 0; font-size: 1rem; color: var(--sourdine); }
+.notes::before { content: "Notes de la traduction"; display: block; font: 600 1rem/2 var(--sans); color: var(--titre); }
+
+.suite { display: flex; flex-direction: row-reverse; flex-wrap: wrap; gap: .75rem; margin-top: 2rem; }
+.suite a {
+  flex: 1 1 16rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem;
+  background: var(--carte); border: 1px solid var(--filet); border-radius: 1rem;
+}
+.suite b { display: block; font: 500 1.25rem/1.3 var(--serif); color: var(--titre); }
+.suite [rel=next] { background: var(--niche); color: var(--sur-niche); }
+.suite [rel=next] b { color: var(--or-vif); }
+.suite [rel=prev] { --sens: -135deg; flex-direction: row-reverse; }
+.suite [rel=prev] span { flex: 1; }
+
+@media (min-width: 60rem) and (min-height: 36rem) {
+  section { display: grid; grid-template-columns: minmax(24rem, 33vw) minmax(0, 1fr); }
+  .niche, .barre { grid-area: 1 / 1; position: sticky; top: 0; }
+  .niche { height: 100vh; padding: 3rem 4rem 2rem; display: flex; flex-direction: column; justify-content: center; }
+  .arche { top: 2.5rem; width: calc(100% - 1rem); height: calc(100% - 2.5rem); }
+  .livre { width: min(14rem, 26vh); margin: min(7.5rem, 14.5vh) auto 2rem; }
+  .poussiere i { top: 55%; }
+  .niche .ar { font-size: clamp(4.5rem, 6vw, 6.5rem); }
+  .niche .ar small { margin-block: 0; }
+  .niche > * { flex: none; }
+  .barre { align-self: start; background: none; padding-inline: 1.25rem; }
+  .barre b { display: none; }
+  .feuille { grid-area: 1 / 2; margin: 0; min-height: 100vh; border-radius: 2.25rem 0 0 2.25rem; padding: 3rem clamp(1.5rem, 4vw, 4rem) 4rem; }
+  #accueil .feuille { padding-top: 4.25rem; }
+  #theme { right: clamp(1.5rem, 4vw, 4rem); }
+  article { scroll-margin-top: 1.5rem; }
+  article > .ar { font-size: 2.125rem; padding-inline: 1.75rem; }
+  .fr, summary, .tafsir, .notes { padding-inline: 1.75rem; }
+  .aller:popover-open { inset: 0; margin: auto; width: 38rem; height: fit-content; max-height: 80vh; padding: 2rem; border-radius: 1.75rem; }
+}
+
+@media (scripting: enabled) { article { cursor: pointer; } }
+@media (prefers-reduced-motion: no-preference) {
+  :root { interpolate-size: allow-keywords; }
+  details::details-content { height: 0; overflow: clip; transition: height .45s cubic-bezier(.2, .7, .2, 1), content-visibility .45s allow-discrete; }
+  details[open]::details-content { height: auto; }
+  [open] > :not(summary) { animation: lever .5s ease-out; }
+  @keyframes lever { from { opacity: 0; translate: 0 -.5rem; } }
+  summary::after { transition: rotate .3s, translate .3s; }
+  .signet svg { transition: translate .3s ease-out, fill .3s; }
+  .arche { stroke-dasharray: 1; animation: tracer 1.6s ease-out; }
+  @keyframes tracer { from { stroke-dashoffset: .5; } }
+  /* Le nom de la sourate s'écrit de droite à gauche. Le masque ne dure que le temps d'écrire : ensuite rien ne peut rogner une voyelle */
+  .niche .ar { animation: ecrire 1.6s ease-in-out; }
+  @keyframes ecrire {
+    from, to { mask: linear-gradient(to left, #000 40%, transparent 60%) 0 0 / 250% 100% repeat-y; mask-clip: no-clip; }
+    to { mask-position: 100% 0; }
+  }
+  /* Accueil : le livre apparaît, puis seule la lumière vit */
+  .livre { animation: poser 1.6s cubic-bezier(.2, .7, .2, 1); }
+  @keyframes poser { from { opacity: 0; translate: 0 1.25rem; } }
+  #accueil .niche::after { animation: respirer 7s ease-in-out infinite alternate; }
+  @keyframes respirer { from { opacity: .5; } }
+  .livre i::before { animation: luire 11s 1.4s ease-in-out infinite; }
+  @keyframes luire { 25%, to { transform: translateX(110%); } }
+  .poussiere i { animation: monter var(--t) var(--d) linear infinite; }
+  @keyframes monter { 25%, 65% { opacity: .75; } to { translate: 1.25rem -17rem; } }
+  /* Le nouveau thème s'étend depuis son onglet */
+  ::view-transition-new(root) { animation: eclore .9s cubic-bezier(.4, 0, .2, 1); }
+  @keyframes eclore { from { clip-path: circle(0 at calc(100% - 4rem) 1.5rem); } to { clip-path: circle(115vmax at calc(100% - 4rem) 1.5rem); } }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<linearGradient id="ciel" x1="0" y1="0" x2="0" y2="1"><stop stop-color="var(--ciel)" stop-opacity=".55"/><stop offset=".6" stop-color="var(--ciel)" stop-opacity=".15"/><stop offset="1" stop-color="var(--ciel)" stop-opacity="0"/></linearGradient>
+<linearGradient id="dorure" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="420"><stop stop-color="var(--arche)"/><stop offset="1" stop-color="var(--arche-bas)"/></linearGradient>
+</defs>
+<symbol id="arche" viewBox="0 0 400 1200" preserveAspectRatio="xMidYMin slice">
+<path fill="url(#ciel)" stroke="none" d="M34 1200V200C38 152 70 125 104 122 107 96 124 80 154 68 178 58 196 40 200 14 204 40 222 58 246 68 276 80 293 96 296 122 330 125 362 152 366 200V1200Z"/>
+<g fill="none" stroke="url(#dorure)" stroke-width="1.5" stroke-linecap="round">
+<path pathLength="1" d="M34 1200V200C38 152 70 125 104 122 107 96 124 80 154 68 178 58 196 40 200 14"/>
+<path pathLength="1" d="M366 1200V200C362 152 330 125 296 122 293 96 276 80 246 68 222 58 204 40 200 14"/>
+</g>
+</symbol>
+<symbol id="signet" viewBox="0 0 18 32"><path d="M.75-9V30.5L9 24l8.25 6.5V-9"/></symbol>
+</svg>
+
+<section id="accueil">
+<details id="theme">
+<summary>Thème</summary>
+<label><input type="radio" name="theme" id="bleu" checked>Bleu</label>
+<label><input type="radio" name="theme" id="vert">Vert</label>
+<label><input type="radio" name="theme" id="rose">Rose (pour Manel)</label>
+</details>
+<script>
+// Le thème est posé dès l'en-tête, avant le premier affichage ; ici, l'onglet le reprend sans attendre la fin du chargement
+{
+  const racine = document.documentElement, onglet = document.getElementById('theme'), choix = document.getElementById(racine.className);
+  // La barre du navigateur suit le thème
+  const teindre = () => document.querySelectorAll('[name=theme-color]').forEach(m => { m.content = getComputedStyle(document.body).backgroundColor; });
+  if (choix) choix.checked = true;
+  teindre();
+  onglet.addEventListener('change', e => {
+    const poser = () => { racine.className = e.target.id; teindre(); };
+    // Un choix plus récent interrompt l'animation : ce n'est pas une erreur
+    if (document.startViewTransition) document.startViewTransition(poser).ready.catch(() => {}); else poser();
+    try { localStorage.theme = e.target.id; } catch { /* le choix vaut alors pour la visite */ }
+  });
+  document.addEventListener('click', e => { if (!onglet.contains(e.target)) onglet.open = false; });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', teindre);
+}
+</script>
+<header class="niche">
+<svg class="arche" aria-hidden="true"><use href="#arche"/></svg>
+<div class="poussiere" aria-hidden="true"><i style="left:27%;--t:13s;--d:-2s"></i><i style="left:38%;--t:17s;--d:-9s"></i><i style="left:47%;--t:15s;--d:-5s"></i><i style="left:58%;--t:12s;--d:-11s"></i><i style="left:67%;--t:16s;--d:-7s"></i><i style="left:73%;--t:14s;--d:0s"></i></div>
+<div class="livre" aria-hidden="true"><i></i></div>
+<h1>Le Coran et&nbsp;son&nbsp;tafsir</h1>
+<p>Sous chaque verset, une fiche à&nbsp;dérouler pour lire son explication.</p>
+<a id="reprendre" href="#s1"><span>Commencer la lecture<b>Al-Fâtiha</b></span></a>
+</header>
+<div class="feuille">
+<form id="recherche" role="search" hidden>
+<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6"/><path d="m13 13 5 5"/></svg>
+<input id="mots" type="search" aria-label="Rechercher dans le Coran et le tafsir" placeholder="Un mot, une sourate, 2:255" enterkeyhint="search" autocomplete="off" spellcheck="false">
+<button type="reset" aria-label="Effacer"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+</form>
+<p id="bilan" role="status"></p>
+<details id="favoris" hidden>
+<summary><svg aria-hidden="true"><use href="#signet"/></svg>Favoris<small></small></summary>
+<p id="avis" hidden>Ici, les favoris s’effacent quand on ferme la page. Pour les garder, ouvre le site sur un ordinateur.</p>
+<ul class="versets"></ul>
+<p>Pose le signet d’un verset pour le retrouver ici.</p>
+</details>
+<nav id="sourates" aria-labelledby="titre-sourates">
+<h2 id="titre-sourates">Les 114 sourates</h2>
+<ol>
+{{index}}
+</ol>
+</nav>
+<div id="trouves" hidden>
+<h2>Versets</h2>
+<ul class="versets"></ul>
+<h2>Dans le tafsir et les notes</h2>
+<ul class="versets fiches"></ul>
+</div>
+<footer>
+<p>Texte arabe : lecture de Hafs, graphie et police du Complexe du Roi Fahd (Médine). Traduction : <a href="https://quranenc.com/fr/browse/french_hameedullah">Muhammad Hamidullah</a>, revue par le centre Rowwad, {{version_traduction}}. Tafsir : <a href="https://quranenc.com/fr/browse/french_mokhtasar">Al-Mukhtasar, résumé de l’exégèse du noble Coran</a>, Centre Tafsir d’études coraniques, {{version_tafsir}}. Textes publiés par QuranEnc.com et reproduits sans modification le {{date}}.</p>
+</footer>
+</div>
+</section>
+{{sourates}}
+<script>
+{
+  const $ = id => document.getElementById(id);
+  // Le navigateur peut refuser le stockage (fichier ouvert dans certaines applis) : on retient alors le temps de la visite.
+  const visite = {};
+  const memoire = {
+    lire(cle) { try { return localStorage[cle]; } catch { return visite[cle]; } },
+    noter(cle, valeur) { try { localStorage[cle] = valeur; return true; } catch { visite[cle] = valeur; return false; } },
+  };
+  const reference = verset => `${verset.closest('section').querySelector('.barre b').textContent}, verset ${verset.querySelector('.num').textContent}`;
+  const compte = (n, mot) => `${n.toLocaleString('fr')} ${mot}${n > 1 ? 's' : ''}`;
+  const carte = (id, contenu) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<a href="#${id}"><b>${reference($(id))}</b></a>`;
+    li.firstChild.append(contenu);
+    return li;
+  };
+
+  // Favoris : relus à chaque fois, un autre onglet a pu en ajouter
+  const favoris = () => (memoire.lire('favoris') ?? '').split(' ').filter(id => $(id)?.matches('article'));
+  const signet = (id, pose) => `<button class="signet" value="${id}" aria-pressed="${pose}" aria-label="${reference($(id))} en favori"><svg aria-hidden="true"><use href="#signet"/></svg></button>`;
+  const compterFavoris = () => {
+    const n = favoris().length;
+    $('favoris').querySelector('small').textContent = n ? compte(n, 'verset') : 'aucun pour l’instant';
+  };
+  const listerFavoris = () => {
+    $('favoris').querySelector('ul').replaceChildren(...favoris().reverse().map(id => {
+      const li = carte(id, extrait($(id).querySelector('.fr').textContent));
+      li.insertAdjacentHTML('beforeend', signet(id, true));
+      return li;
+    }));
+    compterFavoris();
+  };
+  const basculer = ({ value: id }) => {
+    const liste = new Set(favoris()), pose = !liste.delete(id);
+    if (pose) liste.add(id);
+    memoire.noter('favoris', [...liste].join(' '));
+    // Retiré depuis la liste, un favori y reste jusqu'à ce qu'on la quitte : on peut se raviser
+    document.querySelectorAll(`.signet[value="${id}"]`).forEach(b => b.setAttribute('aria-pressed', pose));
+    compterFavoris();
+  };
+
+  // Recherche
+  const RENVOI = /\[\d+\]/g, ARABE = /\p{Script=Arabic}/u, SIGNES = '[\\p{M}ـۥۦ]*', ALIF = `(?:ء${SIGNES})?(?:و\u0670|[اٱأإآىء\u0670\u0654])`;
+  // L'orthographe du clavier retrouve la graphie coranique : الصلاة et ٱلصَّلَوٰةَ, يسألونك et يَسۡـَٔلُونَكَ
+  const LETTRES = {
+    ا: ALIF, أ: ALIF, إ: ALIF, آ: ALIF, ٱ: ALIF, ء: '[ءأإؤئ\u0654\u0655]', ؤ: '[ؤئوء\u0654]', ئ: '[ئيىء\u0654]',
+    ي: '[يىئۦ\u06e7]', ى: '[ىي]', و: '[وؤۥ]', ة: '[ةته]', ه: '[هة]', ڵ: `ل(?:${SIGNES}ل)?`,
+    œ: '(?:œ|oe)', h: '[hħ]', d: '[dđ]',
+  };
+  const JOINTS = '\'’‘`˒˓-', ELISION = "(?:[cdjlmnst]|qu)['’]", DEBUT = '(?<![\\p{L}\\p{M}])', FIN = '(?![\\p{L}\\p{M}])';
+  // En français on compare le début des mots (« loi » n'est pas « l'oiseau ») ; en arabe, où l'article et les particules se collent, n'importe quelle partie
+  const motif = (mot, entier) => new RegExp(ARABE.test(mot)
+    ? (entier ? DEBUT : '') + [...mot.replace(/لل(?=[يا])/g, 'ڵ')].map(c => LETTRES[c] ?? c).join(SIGNES) + (entier ? SIGNES + FIN : '')
+    : `${DEBUT}(?!${ELISION})` + [...mot.replace(/oe/g, 'œ')].map(c => LETTRES[c] ?? c).join(`[\\p{M}${JOINTS}]*`) + (entier ? `\\p{M}*[sx]?${FIN}` : ''), 'iu');
+  const contient = (texte, motifs) => motifs.every(m => m.test(texte));
+  const nu = texte => ARABE.test(texte) ? texte.replace(/[\p{M}ـ]/gu, '') : texte.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const VIDES = /^(.{1,2}|les|des|une|aux|dans|pour|par|sur|avec|est|sont|que|qui|pas|son|ses|leurs?|nous|vous|ils|elles?|versets?|sourates?)$/;
+  const decouper = texte => {
+    const mots = texte.split(new RegExp(`[^\\p{L}\\d${JOINTS}]+`, 'u')).map(m => m.replace(new RegExp(`^${ELISION}`), '').replace(/[^\p{L}\d]/gu, '')).filter(m => m.length > 1);
+    const pleins = mots.filter(m => !VIDES.test(m));
+    return (pleins.length ? pleins : mots).sort((a, b) => b.length - a.length);
+  };
+  // « Yassine », « el-Moulk » ou « baqarah » retrouvent Yâ-Sîn, Al-Mulk et Al-Baqara
+  const AUTRES = { 9: 'Baraa', 17: 'Bani Israil', 40: 'Mumin', 47: 'Mohammed', 67: 'Tabarak', 76: 'Dahr', 94: 'Inshirah', 96: 'Iqra', 111: 'Lahab' };
+  const cle = nom => nu(nom).replace(/^[ae][a-z]{1,2}[\s-]+/, '').replace(/[^a-z]/g, '').replace(/^al(?=[^l]..)|^[ae](?=([^l])\1)/, '')
+    .replace(/ou|w/g, 'u').replace(/[cs]h/g, 'x').replace(/dj/g, 'j').replace(/th/g, 't').replace(/dh|z/g, 'd').replace(/c/g, 's')
+    .replace(/q/g, 'k').replace(/y/g, 'i').replace(/([^l])\1+/g, '$1').replace(/ah$/, 'a').replace(/(....)e$/, '$1');
+  const consonnes = nom => cle(nom).replace(/(?!^)[aeiou]/g, '');
+  const numeroDe = li => +li.querySelector('.num').textContent;
+  const nomsDe = li => [li.querySelector('b').textContent, AUTRES[numeroDe(li)] ?? ''];
+  const designe = (li, sujet) => {
+    if (/^\d+$/.test(sujet)) return numeroDe(li) === +sujet;
+    const mots = decouper(sujet).map(m => motif(m)), tient = texte => mots.length && contient(texte, mots);
+    if (ARABE.test(sujet)) return tient(li.querySelector('.ar').textContent);
+    return cle(sujet) && nomsDe(li).some(nom => cle(nom).startsWith(cle(sujet)))
+      || tient(li.querySelector('small').textContent.replace(/[^,]*$/, '').normalize('NFD'));
+  };
+
+  let textes;
+  const lireTextes = () => textes ??= [...document.querySelectorAll('article')].map(v => {
+    const lire = classe => v.querySelector(classe)?.textContent ?? '';
+    return { id: v.id, ar: lire('.ar'), fr: lire('.fr').normalize('NFD'), fiche: `${lire('.tafsir')} ${lire('.notes')}`.normalize('NFD') };
+  });
+  const extrait = (texte, motifs = []) => {
+    const span = document.createElement('span'), arabe = ARABE.test(texte);
+    texte = texte.replace(RENVOI, '');
+    if (arabe) Object.assign(span, { className: 'ar', lang: 'ar', dir: 'rtl' });
+    const ici = motifs.length ? texte.search(motifs[0]) : 0;
+    const debut = ici > 70 ? texte.lastIndexOf(' ', ici - 45) + 1 : 0;
+    const mots = motifs.map(m => arabe ? `\\S*${m.source}\\S*` : `${m.source}[\\p{L}\\p{M}]*`).join('|');
+    const morceaux = texte.slice(debut, debut + 400).split(mots ? new RegExp(`(${mots})`, 'iu') : undefined);
+    span.append(debut ? '… ' : '', ...morceaux.map((m, i) => {
+      if (!arabe) m = m.normalize();
+      return i % 2 ? Object.assign(document.createElement('mark'), { textContent: m }) : m;
+    }));
+    return span;
+  };
+  const lister = (liste, resultats, faire) => {
+    const suite = debut => {
+      liste.append(...resultats.slice(debut, debut + 30).map(faire));
+      if (resultats.length <= debut + 30) return;
+      const li = document.createElement('li');
+      li.innerHTML = '<button type="button">Afficher la suite</button>';
+      li.firstChild.onclick = () => {
+        li.remove();
+        suite(debut + 30);
+        liste.children[debut + 30].firstChild.focus();
+      };
+      liste.append(li);
+    };
+    liste.replaceChildren();
+    suite(0);
+    liste.hidden = liste.previousElementSibling.hidden = !resultats.length;
+  };
+  const chercher = () => {
+    const tape = nu($('mots').value.replace(RENVOI, '')).trim();
+    // Ayat al-Kursi, le verset qu'on cherche par son nom
+    const q = /k(ou|u)rs[iy]|verset du trone|الكرسي/.test(tape) ? '2:255' : tape;
+    const sujet = q.replace(/sourates?|versets?|سورة/g, ' ').replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, '');
+    const [, avant, du, au = du] = sujet.match(/^(.+?)[\s:.,/-]+(\d+)(?:\s*(?:[-–]|au?)\s*(\d+))?$/) ?? [];
+    const lignes = [...$('sourates').querySelectorAll('li')], champ = ARABE.test(q) ? 'ar' : 'fr';
+    let sourates = q ? lignes.filter(li => designe(li, avant ?? sujet)) : lignes, versets = [], fiches = [], motifs = [];
+    if (du) versets = lireTextes().filter(({ id }) => {
+      const [s, v] = id.slice(1).split('-');
+      return +v >= du && +v <= au && sourates.some(li => numeroDe(li) === +s);
+    });
+    if (versets.length) sourates = [];
+    else {
+      const mots = /^\d+$/.test(sujet) ? [] : decouper(q), entiers = mots.map(m => motif(m, true));
+      motifs = mots.map(m => motif(m));
+      // Le mot exact, puis ses dérivés : « fer » avant « feront »
+      const filtrer = nom => {
+        const tous = lireTextes().filter(t => contient(t[nom], motifs));
+        return [true, false].flatMap(exact => tous.filter(t => contient(t[nom], entiers) === exact));
+      };
+      if (mots.length) versets = filtrer(champ);
+      if (mots.length && champ === 'fr') fiches = filtrer('fiche').filter(t => !contient(t.fr, motifs));
+      // Faute de mieux, les consonnes : « Youssef » pour Yûsuf
+      if (!sourates.length && !versets.length && !fiches.length && consonnes(sujet).length > 1)
+        sourates = lignes.filter(li => nomsDe(li).some(nom => consonnes(nom) === consonnes(sujet)));
+    }
+    lignes.forEach(li => { li.hidden = !sourates.includes(li); });
+    $('sourates').hidden = !sourates.length;
+    $('titre-sourates').textContent = q ? 'Sourates' : 'Les 114 sourates';
+    $('favoris').hidden = !!q;
+    lister($('trouves').querySelector('.versets'), versets, t => carte(t.id, extrait(t[champ], motifs)));
+    lister($('trouves').querySelector('.fiches'), fiches, t => carte(t.id, extrait(t.fiche, motifs)));
+    $('trouves').hidden = !versets.length && !fiches.length;
+    $('bilan').textContent = q && ([[sourates, 'sourate'], [versets, 'verset'], [fiches, 'tafsir']].filter(([l]) => l.length)
+      .map(([l, mot]) => compte(l.length, mot)).join(', ') || 'Aucun résultat. Essaie un seul mot de la traduction (« Moïse » plutôt que « Moussa »), ou une référence comme 2:255.');
+    $('recherche').parentElement.scrollIntoView();
+  };
+  let frappe;
+  $('mots').addEventListener('input', () => {
+    clearTimeout(frappe);
+    frappe = setTimeout(chercher, 120);
+  });
+  // Prépare les textes pendant que le clavier s'ouvre : la première lettre répond aussi vite que les suivantes
+  $('mots').addEventListener('focus', () => setTimeout(lireTextes), { once: true });
+  // « reset » arrive avant que le champ soit vidé
+  $('recherche').addEventListener('reset', () => setTimeout(() => { chercher(); $('mots').focus(); }));
+  $('recherche').addEventListener('submit', e => {
+    e.preventDefault();
+    clearTimeout(frappe);
+    chercher();
+    const liens = document.querySelectorAll('#sourates li:not([hidden]) a, #trouves a');
+    if (liens.length === 1) liens[0].click();
+    else $('mots').blur();
+  });
+
+  let depart = '';  // le résultat ou le favori qu'on a ouvert
+  const situer = () => {
+    document.querySelectorAll('.aller').forEach(volet => volet.hidePopover?.());
+    const cible = $(location.hash.slice(1)), sourate = cible?.closest('section[id^=s]');
+    if (sourate) memoire.noter('lecture', (cible.closest('article') ?? sourate.querySelector('article')).id);
+    if (sourate && !sourate.querySelector('.signet')) {
+      const poses = favoris();
+      for (const verset of sourate.querySelectorAll('article'))
+        verset.querySelector('details').insertAdjacentHTML('beforebegin', signet(verset.id, poses.includes(verset.id)));
+    }
+    listerFavoris();
+
+    const verset = $(memoire.lire('lecture')), lue = verset?.closest('section');
+    let lien;
+    if (lue) {
+      $('reprendre').href = `#${verset.id}`;
+      $('reprendre').innerHTML = `<span>Reprendre la lecture<b>${reference(verset)}</b></span>`;
+      $('sourates').querySelector('[aria-current]')?.removeAttribute('aria-current');
+      lien = $('sourates').querySelector(`[href="#${lue.id}"]`);
+      lien.setAttribute('aria-current', 'true');
+    }
+    if (cible?.id === 'sourates')
+      [...document.querySelectorAll(`.versets [href="${depart}"]`), lien, $('recherche')].find(e => e?.offsetParent)?.scrollIntoView({ block: 'center' });
+  };
+  $('recherche').hidden = $('favoris').hidden = false;
+  // Une clé à part : réécrire les favoris ici les effacerait si leur lecture venait à manquer
+  $('avis').hidden = memoire.noter('essai', '');
+  addEventListener('hashchange', situer);
+  situer();
+
+  let pause;
+  addEventListener('scroll', () => {
+    clearTimeout(pause);
+    pause = setTimeout(() => {
+      const verset = document.elementFromPoint(innerWidth * .6, innerHeight * .3)?.closest('article');
+      if (verset) memoire.noter('lecture', verset.id);
+    }, 200);
+  }, { passive: true });
+
+  document.addEventListener('click', e => {
+    const bouton = e.target.closest('.signet'), lien = e.target.closest('a[href^="#"]');
+    if (bouton) return basculer(bouton);
+    if (lien) {
+      if (lien.closest('#accueil')) depart = lien.closest('.versets') ? lien.hash : '';
+      if (lien.closest('.fiches')) $(lien.hash.slice(1)).querySelector('details').open = true;
+      // Dans l'aperçu d'une appli (about:srcdoc), « #s2 » mènerait à la page de l'appli
+      if (location.protocol === 'about:') {
+        e.preventDefault();
+        location.hash = lien.hash;
+      }
+    }
+    // Toute la carte est cliquable, sauf pendant qu'on sélectionne du texte
+    const fiche = !e.target.closest('details') && e.target.closest('article')?.querySelector('details');
+    if (fiche && (e.detail === 2 || getSelection().isCollapsed)) fiche.open = !fiche.open;
+  });
+}
+</script>
+</body>
+</html>
