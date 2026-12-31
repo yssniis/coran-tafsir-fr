@@ -576,9 +576,9 @@ describe('coran.html', { concurrency: 4 }, () => {
     assert.deepEqual(page.erreurs, []);
   });
 
-  test('choisir le rose ouvre un cœur, « Qu’Allah nous unisse », qui se referme d’un toucher n’importe où', async () => {
+  test('choisir le rose ouvre un cœur, « Qu’Allah nous unisse, je t’aime », qui se referme d’un toucher n’importe où', async () => {
     const page = await ouvrir();
-    const voeu = page.getByRole('dialog', { name: 'Qu’Allah nous unisse' });
+    const voeu = page.getByRole('dialog', { name: 'Qu’Allah nous unisse Je t’aime', exact: true });
     const choisirRose = async () => {
       await page.locator('#theme').evaluate(onglet => { onglet.open = true; });
       if (await page.locator('#rose').isChecked()) await choisir(page, 'Vert');

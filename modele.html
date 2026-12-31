@@ -242,11 +242,12 @@ summary svg { flex: none; align-self: flex-start; margin: -.25rem .25rem 0 0; fi
 #union:not([open]) { display: none; }
 #union::backdrop { background: radial-gradient(circle at 50% 46%, rgb(255 92 168 / .4), rgb(255 92 168 / .13) 18rem, transparent 36rem), rgb(74 8 44 / .86); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .coeur, .coeur::after { --image-coeur: url({{coeur}}) center / contain no-repeat; }
-.coeur { position: relative; width: var(--cote); aspect-ratio: 872 / 822; background: var(--image-coeur); filter: drop-shadow(0 1.25rem 1.5rem rgb(45 5 26 / .55)); }
+.coeur { position: relative; width: var(--cote); aspect-ratio: 872 / 822; padding-top: calc(var(--cote) * .21); background: var(--image-coeur); filter: drop-shadow(0 1.25rem 1.5rem rgb(45 5 26 / .55)); }
 .coeur p {
-  position: absolute; inset: 27% 0 auto; font: 500 calc(var(--cote) * .115)/1.15 var(--serif); letter-spacing: -.01em; filter: drop-shadow(0 1px 1px rgb(90 5 48 / .6));
+  font: 500 calc(var(--cote) * .105)/1.15 var(--serif); letter-spacing: -.01em; filter: drop-shadow(0 1px 1px rgb(90 5 48 / .6));
   background: linear-gradient(100deg, #ffecca 10%, #fffaf0 38%, #ffecca 62%, #fff6e4 90%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
 }
+.coeur p + p { margin-top: .3em; }
 #union button { min-height: 2.75rem; margin-top: 1.25rem; padding: 0 1.5rem; border-radius: 2rem; background: rgb(255 255 255 / .16); }
 #union :focus-visible { outline-color: #fff; }
 
@@ -385,7 +386,7 @@ summary:hover, [open] { background: var(--fiche); }
 </svg>
 
 <dialog id="union" aria-labelledby="voeu">
-<div class="coeur"><p id="voeu">Qu’Allah <br>nous unisse</p></div>
+<div class="coeur" id="voeu"><p>Qu’Allah <br>nous unisse</p><p>Je t’aime</p></div>
 <button>Fermer</button>
 </dialog>
 
