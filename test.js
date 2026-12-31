@@ -398,12 +398,13 @@ describe('coran.html', { concurrency: 4 }, () => {
     assert.equal(await visibles(demain, '#theme').then(v => v.length), 0);
     await demain.locator('#s36 .barre a').click();
     assert.equal(await demain.getByLabel('Rose (pour Manel)', { exact: true }).isChecked(), true);
+    assert.equal(await demain.locator('dialog[open]').count(), 0);  // le vœu accompagne le choix, pas chaque visite
   });
 
   test('l’onglet des thèmes se referme quand on touche ailleurs', async () => {
     const page = await ouvrir();
     await page.locator('#theme summary').click();
-    await page.locator('#theme label').last().click();
+    await page.locator('#theme label').nth(1).click();
     assert.equal(await page.locator('#theme[open]').count(), 1);  // on peut comparer les thèmes sans rouvrir
     await page.locator('#accueil h1').click();
     assert.equal(await page.locator('#theme[open]').count(), 0);
@@ -542,22 +543,73 @@ describe('coran.html', { concurrency: 4 }, () => {
       await page.evaluate(() => { document.getElementById('vert').click(); });
       await page.waitForFunction(() => document.documentElement.className === 'vert');
       await page.evaluate(() => new Promise(requestAnimationFrame));
-      return [accueil, lecture, await compter()];
+      const theme = await compter();
+      await page.evaluate(() => { document.getElementById('rose').click(); });
+      await page.locator('dialog[open]').waitFor();
+      return [accueil, lecture, theme, await compter()];
     };
-    const brefs = { brefs: true, sansFin: false }, rien = { brefs: false, sansFin: false };
-    assert.deepEqual(await mouvements('no-preference'), [{ brefs: true, sansFin: true }, brefs, brefs]);
-    assert.deepEqual(await mouvements('reduce'), [rien, rien, rien]);
+    const vivant = { brefs: true, sansFin: true }, brefs = { brefs: true, sansFin: false }, rien = { brefs: false, sansFin: false };
+    assert.deepEqual(await mouvements('no-preference'), [vivant, brefs, brefs, vivant]);
+    assert.deepEqual(await mouvements('reduce'), [rien, rien, rien, rien]);
   });
 
   test('le nouveau thème s’étend depuis l’onglet, et le dernier choisi gagne', async () => {
     const page = await ouvrir();
     await page.locator('#theme summary').click();
+    await page.evaluate(() => {
+      const union = document.querySelector('dialog');
+      window.voeux = 0;
+      new MutationObserver(() => { voeux += union.open; }).observe(union, { attributeFilter: ['open'] });
+    });
     const etendues = () => page.evaluate(() => document.getAnimations().filter(a => a.animationName === 'eclore').length);
     await page.locator('#vert').click();
     await page.waitForFunction(() => document.getAnimations().some(a => a.animationName === 'eclore'));
     await page.evaluate(() => ['rose', 'vert', 'bleu', 'rose'].forEach(id => document.getElementById(id).click()));
     await page.waitForFunction(() => document.documentElement.className === 'rose' && !document.getAnimations().some(a => a.animationName === 'eclore'));
     assert.deepEqual([await etendues(), await teinte(page), await page.evaluate(() => localStorage.theme)], [0, 'rgb(255, 199, 228)', 'rose']);
+    await page.locator('dialog[open]').waitFor();
+    await page.keyboard.press('Escape');
+    // passer sur Rose sans s'y arrêter n'ouvre pas son cœur
+    await page.evaluate(() => ['vert', 'rose', 'bleu'].forEach(id => document.getElementById(id).click()));
+    await page.waitForFunction(() => document.documentElement.className === 'bleu' && !document.getAnimations().some(a => a.animationName === 'eclore'));
+    assert.equal(await page.evaluate(() => voeux), 1);
+    assert.deepEqual(page.erreurs, []);
+  });
+
+  test('choisir le rose ouvre un cœur, « Qu’Allah nous unisse », qui se referme d’un toucher n’importe où', async () => {
+    const page = await ouvrir();
+    const voeu = page.getByRole('dialog', { name: 'Qu’Allah nous unisse' });
+    const choisirRose = async () => {
+      await page.locator('#theme').evaluate(onglet => { onglet.open = true; });
+      if (await page.locator('#rose').isChecked()) await choisir(page, 'Vert');
+      await choisir(page, 'Rose');
+      await voeu.waitFor();
+    };
+    const fermerPar = async geste => {
+      await geste();
+      await voeu.waitFor({ state: 'hidden' });
+      assert.equal(await page.evaluate(() => location.hash), '');  // la page du dessous n'a rien reçu
+    };
+    await choisirRose();
+    const largeur = await page.locator('.coeur').evaluate(async coeur => {
+      const image = new Image();
+      image.src = getComputedStyle(coeur).backgroundImage.slice(5, -2);
+      await image.decode();
+      return image.naturalWidth;
+    });
+    assert.ok(largeur >= 600);
+    for (const [width, height] of [[667, 331], [320, 568], [390, 844]]) {  // téléphone couché, petit, courant
+      await page.setViewportSize({ width, height });
+      const c = await voeu.boundingBox();
+      assert.ok(c.x >= 0 && c.y >= 0 && c.x + c.width <= width && c.y + c.height <= height, `${width} px : ${JSON.stringify(c)}`);
+    }
+    await fermerPar(() => voeu.getByRole('button', { name: 'Fermer' }).click());
+    await choisirRose();
+    const lien = await page.locator('#reprendre').boundingBox(), point = [lien.x + 8, lien.y + lien.height / 2];
+    await fermerPar(() => page.mouse.click(...point));
+    assert.equal(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest('a')?.id, point), 'reprendre');
+    await choisirRose();
+    await fermerPar(() => page.keyboard.press('Escape'));
     assert.deepEqual(page.erreurs, []);
   });
 

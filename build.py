@@ -298,7 +298,7 @@ def main():
         date.write_text(time.strftime('%Y-%m-%d'))
     champs = {
         'polices': polices,
-        **{nom: 'data:image/webp;base64,' + base64.b64encode((ICI / f'{nom}.webp').read_bytes()).decode() for nom in ('cuir', 'dorure')},
+        **{nom: 'data:image/webp;base64,' + base64.b64encode((ICI / f'{nom}.webp').read_bytes()).decode() for nom in ('cuir', 'dorure', 'coeur')},
         'etoile': etoile(20.5, 22),
         'girih': etoile(48, 48),
         'index': index,
