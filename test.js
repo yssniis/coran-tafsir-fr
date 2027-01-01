@@ -2,12 +2,17 @@
 const { describe, test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
-const { readFileSync } = require('node:fs');
+const { execFileSync } = require('node:child_process');
+const { readFileSync, readdirSync } = require('node:fs');
 const http = require('node:http');
 const { chromium } = require('playwright');
 
 const TELEPHONE = { width: 390, height: 844 }, ORDINATEUR = { width: 1280, height: 800 };
 const VOEUX = readFileSync(`${__dirname}/voeux.txt`, 'utf8').trim().split('\n');
+const COURS = readdirSync(`${__dirname}/cours`).sort((a, b) => parseInt(a) - parseInt(b)).map(nom => {
+  const fichier = `${__dirname}/cours/${nom}`;
+  return { id: `cours-${parseInt(nom)}`, fichier, pages: +execFileSync('pdfinfo', [fichier], { encoding: 'utf8' }).match(/Pages: +(\d+)/)[1] };
+});
 let navigateur;
 before(async () => { navigateur = await chromium.launch(); });
 after(() => navigateur.close());
@@ -31,6 +36,8 @@ async function chercher(page, mots) {
   await page.locator('#mots').fill(mots);
   await page.waitForFunction(() => document.querySelector('#bilan').textContent);
 }
+// Attend que toutes les pages d'un cours soient affichées
+const affiche = (page, id) => page.waitForFunction(id => [...document.querySelectorAll(`#${id} img`)].every(i => i.naturalWidth), id);
 const liens = (page, selecteur) => page.locator(selecteur).evaluateAll(as => as.filter(a => a.checkVisibility()).map(a => a.hash.slice(1)));
 
 // La teinte de fond, commune à toutes les pages du site
@@ -43,10 +50,10 @@ const choisir = async (page, nom) => {
 
 // Sert en-ligne/ comme un hébergeur : dans un sous-dossier, avec une étiquette par version, et rien à renvoyer si le navigateur l'a déjà
 async function heberger() {
-  const types = { '': 'text/html', js: 'text/javascript', webmanifest: 'application/manifest+json', png: 'image/png' };
+  const types = { '': 'text/html', js: 'text/javascript', webmanifest: 'application/manifest+json', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf' };
   const site = { page: readFileSync(`${__dirname}/en-ligne/index.html`, 'utf8') };
   site.serveur = http.createServer((req, res) => {
-    const fichier = req.url.replace('/coran/', ''), contenu = fichier ? readFileSync(`${__dirname}/en-ligne/${fichier}`) : site.page;
+    const fichier = decodeURI(req.url).replace('/coran/', ''), contenu = fichier ? (fichier === 'sw.js' && site.gardien) || readFileSync(`${__dirname}/en-ligne/${fichier}`) : site.page;
     const etag = `"${contenu.length}"`, statut = req.headers['if-none-match'] === etag ? 304 : 200;
     res.writeHead(statut, { 'content-type': types[fichier.split('.').pop()], etag, 'cache-control': 'public, max-age=0, must-revalidate' }).end(statut === 200 ? contenu : '');
     if (!fichier) site.serveur.emit('page', statut);
@@ -141,7 +148,7 @@ describe('coran.html', { concurrency: 4 }, () => {
     });
   }
 
-  for (const [appareil, viewport, infos] of [['telephone', TELEPHONE, '#kachf .niche > div:last-of-type'], ['ordinateur', ORDINATEUR, '.notice']])
+  for (const [appareil, viewport, infos] of [['telephone', TELEPHONE, '#kachf .qui'], ['ordinateur', ORDINATEUR, '.notice']])
     test(`${appareil} : l’onglet 3’ilm, à côté de Thème, ouvre la page du livre, sa couverture à côté des infos`, async () => {
       const page = await ouvrir('#v2-140', { viewport }), cadre = selecteur => page.locator(selecteur).boundingBox();
       await page.locator('#s2 .barre a').click();
@@ -185,6 +192,50 @@ describe('coran.html', { concurrency: 4 }, () => {
       assert.deepEqual(page.erreurs, []);
     });
 
+  for (const [appareil, viewport] of [['telephone', TELEPHONE], ['ordinateur', ORDINATEUR]])
+    test(`${appareil} : chaque PDF du dossier cours/ a sa ligne sur la page du livre, et s’y lit page par page`, async t => {
+      const site = await heberger();
+      t.after(site.couper);
+      const page = await site.ouvrir('#kachf');
+      await page.setViewportSize(viewport);
+      const lignes = page.locator('.liste a');
+      assert.equal(await lignes.count(), COURS.length);
+      for (const [n, { id, fichier, pages }] of COURS.entries()) {
+        await lignes.nth(n).scrollIntoViewIfNeeded();
+        assert.ok(await lignes.nth(n).locator('img').evaluate(i => i.decode().then(() => i.naturalWidth)), 'un aperçu de sa première page');
+        assert.ok(await page.evaluate(id => !performance.getEntriesByName(document.querySelector(`#${id} img`).src).length, id), 'rien à télécharger tant qu’on ne l’ouvre pas');
+        await lignes.nth(n).click();
+        assert.deepEqual(await visibles(page, 'section'), [id]);
+        // toutes ses pages arrivent, même celles du bas : il sera ensuite lisible sans connexion
+        await affiche(page, id);
+        const images = await page.locator(`#${id} img`).evaluateAll(is => is.map(i => ({ alt: i.alt, prevue: [+i.getAttribute('width'), +i.getAttribute('height')], vraie: [i.naturalWidth, i.naturalHeight], large: i.clientWidth })));
+        assert.deepEqual(images.map(i => i.alt), Array.from({ length: pages }, (_, k) => `Page ${k + 1} sur ${pages}`));
+        for (const { prevue, vraie, large } of images) {
+          assert.deepEqual(prevue, vraie, 'sa place est réservée, rien ne saute');
+          assert.ok(large <= 736 && large >= Math.min(viewport.width - 24, 560), `${large} px`);
+          assert.ok(vraie[0] >= 1600, 'assez fine pour être agrandie');
+        }
+        const pdf = page.locator(`#${id}`).getByRole('link', { name: 'Ouvrir le PDF' });
+        assert.equal(await pdf.getAttribute('target'), '_blank');
+        assert.ok((await (await page.request.get(await pdf.evaluate(a => a.href))).body()).equals(readFileSync(fichier)));
+        await page.locator(`#${id} .barre a`).click();
+        assert.deepEqual(await visibles(page, 'section'), ['kachf']);
+        assert.ok((await page.getByRole('heading', { name: 'Les cours' }).boundingBox()).y < viewport.height / 2);
+      }
+    });
+
+  test('sans connexion, un cours jamais ouvert le dit, et s’affiche dès qu’elle revient', async () => {
+    const page = await ouvrir('#kachf'), [{ id }] = COURS, avis = page.locator(`#${id} [role=status]`);
+    await page.locator('.liste a').first().click();
+    await avis.filter({ hasText: 'connexion' }).waitFor();
+    // ouvert comme un simple fichier, le site va chercher ses cours à son adresse
+    await page.route('https://yssniis.github.io/coran-tafsir-fr/cours/**', route => route.fulfill({ path: `${__dirname}/en-ligne/${decodeURI(route.request().url()).split('/coran-tafsir-fr/')[1]}` }));
+    await page.context().setOffline(false);
+    await affiche(page, id);
+    await avis.waitFor({ state: 'hidden' });
+    assert.deepEqual(page.erreurs, []);
+  });
+
   test('l’accueil propose Al-Fâtiha, puis le dernier verset lu', async () => {
     const page = await ouvrir('', { viewport: ORDINATEUR });
     const reprendre = page.locator('#reprendre');
@@ -222,6 +273,8 @@ describe('coran.html', { concurrency: 4 }, () => {
     await page.waitForTimeout(600);
     await page.locator('#ilm a').click();
     assert.equal(await page.locator('#kachf').isVisible(), true);
+    await page.locator('.liste a').first().click();
+    assert.equal(await page.locator(`#${COURS[0].id}`).isVisible(), true);
   });
 
   test('chercher un mot trouve tous ses versets, sans accents ni majuscules', async () => {
@@ -563,14 +616,16 @@ describe('coran.html', { concurrency: 4 }, () => {
       const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
       assert.ok(fonts.length && fonts.every(f => f.isCustomFont), `${selector} : ${fonts.map(f => f.familyName)}`);
     }
-    // écrite à la main, la page du livre ne doit contenir aucun signe absent de ces polices
-    await page.evaluate(() => { location.hash = '#kachf'; });
-    const { nodeIds } = await cdp.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector: '#kachf :is(h2, h3, p, b, dt, dd, small, span)' });
-    assert.ok(nodeIds.length > 40);
-    for (const nodeId of nodeIds) {
-      const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
-      const { outerHTML } = await cdp.send('DOM.getOuterHTML', { nodeId });
-      assert.ok(fonts.every(f => f.isCustomFont), `${outerHTML} : ${fonts.map(f => f.familyName)}`);
+    // écrites à la main, la page du livre et celles des cours ne doivent contenir aucun signe absent de ces polices
+    for (const [id, nombre] of [['kachf', 40], ...COURS.map(({ id }) => [id, 4])]) {
+      await page.evaluate(id => { location.hash = id; }, id);
+      const { nodeIds } = await cdp.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector: `#${id} :is(h2, h3, p, b, dt, dd, small, span, a)` });
+      assert.ok(nodeIds.length > nombre, id);
+      for (const nodeId of nodeIds) {
+        const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+        const { outerHTML } = await cdp.send('DOM.getOuterHTML', { nodeId });
+        assert.ok(fonts.every(f => f.isCustomFont), `${outerHTML} : ${fonts.map(f => f.familyName)}`);
+      }
     }
   });
 
@@ -590,9 +645,11 @@ describe('coran.html', { concurrency: 4 }, () => {
       return scrollWidth > 360 ? [`${section.id} : ${scrollWidth} px`, ...rognes] : rognes;
     }));
     assert.deepEqual(fautes, []);
-    // les infos du livre tiennent encore quand le texte est affiché deux fois plus grand
-    await page.evaluate(() => { location.hash = '#kachf'; document.documentElement.style.fontSize = '200%'; });
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 360);
+    // les infos du livre et des cours tiennent encore quand le texte est affiché deux fois plus grand
+    for (const id of ['kachf', COURS[0].id]) {
+      await page.evaluate(id => { location.hash = id; document.documentElement.style.fontSize = '200%'; }, id);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 360, id);
+    }
   });
 
   test('l’accueil est vivant, la lecture reste calme, et rien ne bouge si l’appareil le demande', async () => {
@@ -608,17 +665,19 @@ describe('coran.html', { concurrency: 4 }, () => {
       const lecture = await compter();
       await page.evaluate(() => { location.hash = '#kachf'; });
       const livre = await compter();
+      await page.evaluate(id => { location.hash = id; }, COURS[0].id);
+      const cours = await compter();
       await page.evaluate(() => { document.getElementById('vert').click(); });
       await page.waitForFunction(() => document.documentElement.className === 'vert');
       await page.evaluate(() => new Promise(requestAnimationFrame));
       const theme = await compter();
       await page.evaluate(() => { document.getElementById('rose').click(); });
       await page.locator('dialog[open]').waitFor();
-      return [accueil, lecture, livre, theme, await compter()];
+      return [accueil, lecture, livre, cours, theme, await compter()];
     };
     const vivant = { brefs: true, sansFin: true }, brefs = { brefs: true, sansFin: false }, rien = { brefs: false, sansFin: false };
-    assert.deepEqual(await mouvements('no-preference'), [vivant, brefs, brefs, brefs, vivant]);
-    assert.deepEqual(await mouvements('reduce'), [rien, rien, rien, rien, rien]);
+    assert.deepEqual(await mouvements('no-preference'), [vivant, brefs, brefs, brefs, brefs, vivant]);
+    assert.deepEqual(await mouvements('reduce'), [rien, rien, rien, rien, rien, rien]);
   });
 
   test('le nouveau thème s’étend depuis l’onglet, et le dernier choisi gagne', async () => {
@@ -818,6 +877,38 @@ describe('coran.html', { concurrency: 4 }, () => {
     const avion = await site.ouvrir('#v2-255');
     assert.deepEqual(await visibles(avion, 'section'), ['s2']);
     assert.equal(await avion.locator('#v2-255 .signet').getAttribute('aria-pressed'), 'true');
+  });
+
+  test('en ligne, un cours ouvert dès la première visite se relit sans connexion, et son PDF s’ouvre à la place de l’accueil', async t => {
+    const site = await heberger(), [{ id }] = COURS;
+    t.after(site.couper);
+    const page = await site.ouvrir();
+    await page.waitForFunction(() => navigator.serviceWorker.controller);
+    await page.evaluate(id => { location.hash = id; }, id);
+    await affiche(page, id);
+    const pdf = site.contexte.waitForEvent('response', r => r.url().endsWith('.pdf'));
+    await page.getByRole('link', { name: 'Ouvrir le PDF' }).click();
+    assert.equal((await pdf).headers()['content-type'], 'application/pdf');
+    await page.close();
+    site.couper();
+    await affiche(await site.ouvrir(`#${id}`), id);
+  });
+
+  test('en ligne, un visiteur venu avant les cours ouvre bien leur PDF', async t => {
+    const site = await heberger(), [{ id }] = COURS;
+    t.after(site.couper);
+    // le gardien d'alors répondait l'accueil à toute adresse : le nouveau doit le relever sans attendre
+    site.gardien = 'addEventListener("fetch", e => { if (e.request.mode === "navigate") e.respondWith(fetch("./")); });';
+    const page = await site.ouvrir();
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    site.gardien = '';
+    await page.addInitScript(() => navigator.serviceWorker.addEventListener('controllerchange', () => { window.releve = true; }));
+    await page.reload();
+    await page.waitForFunction(() => window.releve);
+    await page.evaluate(id => { location.hash = id; }, id);
+    const pdf = site.contexte.waitForEvent('response', r => r.url().endsWith('.pdf'));
+    await page.getByRole('link', { name: 'Ouvrir le PDF' }).click();
+    assert.equal((await pdf).headers()['content-type'], 'application/pdf');
   });
 
   test('en ligne, une nouvelle version arrive à l’ouverture suivante et garde les favoris', async t => {

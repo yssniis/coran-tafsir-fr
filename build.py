@@ -4,11 +4,15 @@
 Télécharge les textes (gardés dans data/ : vider ce dossier pour les mettre à jour),
 les vérifie, puis remplit modele.html. Les textes sacrés et le tafsir sont reproduits tels quels.
 """
-import base64, html, json, math, re, shutil, time, unicodedata, urllib.request
+import base64, hashlib, html, io, json, math, re, shutil, subprocess, tempfile, time, unicodedata, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import quote
+
+from PIL import Image
 
 ICI = Path(__file__).resolve().parent
+SITE = 'https://yssniis.github.io/coran-tafsir-fr'
 QURANENC = 'https://quranenc.com'
 TRADUCTION, TAFSIR = 'french_hameedullah', 'french_mokhtasar'
 
@@ -247,6 +251,42 @@ def sourate(s, trad, tafsir, info, basmala):
 </section>'''
 
 
+def cours(pdf):
+    """« 1 Titre.pdf » -> sa ligne dans la liste et son lecteur, une image par page : un PDF inséré ne montre que la première sur iPhone."""
+    # shortcut: une page dense pèse environ 200 Ko, et un cours ouvert se charge en entier ; à revoir s'il dépasse 100 pages
+    numero, _, titre = html.escape(pdf.stem).partition(' ')
+    # Un PDF corrigé change de dossier : aucun appareil n'en garde l'ancienne version
+    dossier = ICI / 'en-ligne' / 'cours' / hashlib.sha1(pdf.read_bytes()).hexdigest()[:8]
+    copie = dossier / f'Cours {numero}.pdf'
+    if not copie.exists():  # copié en dernier : s'il est là, toutes ses pages aussi
+        dossier.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory() as brut:
+            subprocess.run(['pdftoppm', '-scale-to-x', '1600', '-scale-to-y', '-1', pdf, f'{brut}/page'], check=True)
+            for n, page in enumerate(sorted(Path(brut).iterdir()), 1):
+                Image.open(page).save(dossier / f'{n}.webp', quality=60, method=6)
+        shutil.copy(pdf, copie)
+    images = [Image.open(dossier / f'{n}.webp') for n in range(1, len(list(dossier.glob('*.webp'))) + 1)]
+    pages = f'{len(images)}\u00a0page{"s" if len(images) > 1 else ""}'
+    adresse = f'cours/{dossier.name}'
+    apercu, octets = images[0].copy(), io.BytesIO()
+    apercu.thumbnail((240, 480))
+    apercu.save(octets, 'WEBP', quality=70)
+    ligne = (f'<li><a href="#cours-{numero}"><img src="data:image/webp;base64,{base64.b64encode(octets.getvalue()).decode()}" alt="" width="{apercu.width}" height="{apercu.height}">'
+             f'<span><b>Cours {numero}</b><small>{f"{titre}<br>" if titre else ""}{pages}</small></span></a></li>')
+    lignes = '\n'.join(f'<img src="{adresse}/{n}.webp" alt="Page {n} sur {len(images)}" width="{i.width}" height="{i.height}" loading="lazy">' for n, i in enumerate(images, 1))
+    return ligne, f'''<section id="cours-{numero}" class="cours" aria-labelledby="titre-cours-{numero}">
+<p class="barre"><a href="#cours">Les cours</a><b>Cours {numero}</b></p>
+<header class="niche mur">
+<div><h2 id="titre-cours-{numero}">Cours {numero}</h2><p>{f"{titre}, " if titre else ""}{pages}</p></div>
+<a href="{adresse}/{quote(copie.name)}" target="_blank">Ouvrir le PDF</a>
+</header>
+<div class="feuille">
+<p role="status"></p>
+{lignes}
+</div>
+</section>'''
+
+
 def etoile(rayon, centre):
     """Étoile à huit branches (deux carrés croisés)."""
     creux = rayon * math.cos(math.pi / 4) / math.cos(math.pi / 8)
@@ -296,9 +336,12 @@ def main():
     date = ICI / 'data' / 'date.txt'  # le jour du téléchargement, effacé avec le reste quand on vide data/
     if not date.exists():
         date.write_text(time.strftime('%Y-%m-%d'))
+    lecons = [cours(pdf) for pdf in sorted((ICI / 'cours').glob('*.pdf'), key=lambda f: int(f.stem.split()[0]))]
     champs = {
+        'cours': '\n'.join(ligne for ligne, _ in lecons),
+        'lecteurs': '\n'.join(lecteur for _, lecteur in lecons),
         'polices': polices,
-        **{nom: 'data:image/webp;base64,' + base64.b64encode((ICI / f'{nom}.webp').read_bytes()).decode() for nom in ('cuir', 'dorure', 'billet', 'filet', 'kachf', 'kachf_or', 'brume')},
+        **{nom: 'data:image/webp;base64,' + base64.b64encode((ICI / f'{nom}.webp').read_bytes()).decode() for nom in ('cuir', 'dorure', 'billet', 'filet', 'kachf', 'kachf_or', 'brume', 'mur')},
         'voeux': json.dumps((ICI / 'voeux.txt').read_text().splitlines(), ensure_ascii=False),
         'etoile': etoile(20.5, 22),
         'girih': etoile(48, 48),
@@ -310,11 +353,15 @@ def main():
         'date': date_fr(date.read_text()),
     }
     page = re.sub(r'\{\{(\w+)\}\}', lambda m: champs[m[1]], (ICI / 'modele.html').read_text())
-    (ICI / 'coran.html').write_text(page)
+    for dossier in (ICI / 'en-ligne' / 'cours').glob('*'):  # d'un cours retiré ou remplacé
+        if f'"cours/{dossier.name}/' not in page:
+            shutil.rmtree(dossier)
+    # Ouvert seul, sans ses dossiers, il va chercher les pages des cours sur le site
+    (ICI / 'coran.html').write_text(page.replace('"cours/', f'"{SITE}/cours/'))
     # La même page à mettre en ligne : ouverte depuis un lien, un téléphone la garde avec ses favoris
     (ICI / 'en-ligne' / 'index.html').write_text(page.replace('</title>', EN_LIGNE, 1))
     shutil.make_archive(str(ICI / 'coran-en-ligne'), 'zip', ICI / 'en-ligne')
-    print(f'coran.html : {len(page.encode()) / 1e6:.1f} Mo, 114 sourates, {sum(map(len, traduction))} versets vérifiés')
+    print(f'coran.html : {len(page.encode()) / 1e6:.1f} Mo, 114 sourates, {sum(map(len, traduction))} versets vérifiés, {len(lecons)} cours')
 
 
 if __name__ == '__main__':
