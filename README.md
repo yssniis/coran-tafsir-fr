@@ -26,4 +26,4 @@ cp en-ligne/* ../site/ && git -C ../site commit -am "Nouvelle version" && git -C
 - Texte arabe, traduction de Muhammad Hamidullah (revue par le centre Rowwad) et tafsir Al-Mukhtasar : [QuranEnc.com](https://quranenc.com), reproduits sans modification. Les versions sont indiquées en bas du site.
 - Texte de contrôle : [Tanzil Project](https://tanzil.net), CC BY 3.0. Noms des sourates : [alquran.cloud](https://alquran.cloud).
 - Police arabe : KFGQPC HAFS, Complexe du Roi Fahd (Médine). Polices latines : Source Serif et Source Sans, SIL Open Font License.
-- Images du livre et du billet : créées avec Higgsfield ; la calligraphie est écrite avec la police ci-dessus.
+- Images du livre et du billet : créées avec Higgsfield (`filet.webp`, qui découpe la lueur, est tiré du billet) ; la calligraphie est écrite avec la police ci-dessus.

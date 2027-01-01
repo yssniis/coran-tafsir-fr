@@ -551,7 +551,7 @@ describe('coran.html', { concurrency: 4 }, () => {
       return [accueil, lecture, theme, await compter()];
     };
     const vivant = { brefs: true, sansFin: true }, brefs = { brefs: true, sansFin: false }, rien = { brefs: false, sansFin: false };
-    assert.deepEqual(await mouvements('no-preference'), [vivant, brefs, brefs, brefs]);
+    assert.deepEqual(await mouvements('no-preference'), [vivant, brefs, brefs, vivant]);
     assert.deepEqual(await mouvements('reduce'), [rien, rien, rien, rien]);
   });
 
@@ -578,7 +578,7 @@ describe('coran.html', { concurrency: 4 }, () => {
     assert.deepEqual(page.erreurs, []);
   });
 
-  test('choisir le rose ouvre le message du jour, qui se referme d’un toucher n’importe où et se relit en retouchant « Rose »', async () => {
+  test('choisir le rose ouvre le message du jour, que seul son bouton referme, et qui se relit en retouchant « Rose »', async () => {
     const page = await ouvrir('', { timezoneId: 'Europe/Paris' });
     await page.clock.setFixedTime('2027-01-02T00:30+01:00');  // minuit passé à Paris, encore la veille en temps universel
     const billet = page.locator('dialog'), bouton = billet.locator('button');
@@ -590,13 +590,12 @@ describe('coran.html', { concurrency: 4 }, () => {
     const fermerPar = async geste => {
       await geste();
       await billet.waitFor({ state: 'hidden' });
-      assert.equal(await page.evaluate(() => location.hash), '');  // la page du dessous n'a rien reçu
     };
     await toucherRose();
-    assert.equal(await page.getByRole('dialog', { name: 'Message du jour', exact: true }).getByRole('button', { name: 'Amine, fermer', exact: true }).count(), 1);
+    assert.equal(await page.getByRole('dialog', { name: 'Message du jour', exact: true }).getByRole('button', { name: 'Amin, fermer', exact: true }).count(), 1);
     assert.deepEqual([await billet.locator('p').textContent(), await billet.locator('time').textContent()], [VOEUX[1], 'samedi 2 janvier']);
     const largeur = await billet.evaluate(async b => {
-      await Promise.all(b.getAnimations({ subtree: true }).map(a => a.finished));
+      await Promise.all(b.getAnimations({ subtree: true }).filter(a => a.effect.getTiming().iterations < Infinity).map(a => a.finished));
       const image = new Image();
       image.src = getComputedStyle(b).backgroundImage.slice(5, -2);
       await image.decode();
@@ -608,19 +607,28 @@ describe('coran.html', { concurrency: 4 }, () => {
       const c = await billet.boundingBox();
       assert.ok(c.x >= 0 && c.y >= 0 && c.x + c.width <= width && c.y + c.height <= height, `${width} px : ${JSON.stringify(c)}`);
       const coinces = await billet.evaluate((b, voeux) => voeux.filter(voeu => {
-        b.querySelector('p').textContent = voeu;
+        const p = b.querySelector('p');
+        p.textContent = voeu;
         const [date, texte, bouton] = [...b.children].map(e => e.getBoundingClientRect()), cadre = b.getBoundingClientRect();
         return texte.top < date.bottom || texte.bottom > bouton.top || bouton.bottom > cadre.bottom - cadre.width * .1
-          || texte.left < cadre.left + cadre.width * .1 || texte.right > cadre.right - cadre.width * .1;
+          || texte.left < cadre.left + cadre.width * .1 || texte.right > cadre.right - cadre.width * .1 || p.scrollHeight > p.clientHeight;
       }), VOEUX);
       assert.deepEqual(coinces, [], `${width} px`);
     }
-    await fermerPar(() => bouton.click());
-    await page.emulateMedia({ reducedMotion: 'reduce' });  // la suite ne dépend plus des animations
-    await toucherRose();
+    for (const [width, height] of [[130, 221], [333, 165]]) {  // page très agrandie : le message défile, et le bouton, seule sortie au doigt, reste à l'écran
+      await page.setViewportSize({ width, height });
+      const { y, height: haut } = await bouton.boundingBox(), message = await billet.locator('p').boundingBox();
+      assert.ok(y + haut <= height && message.y + message.height <= y + 1, `${width} px : message jusqu'à ${message.y + message.height}, bouton de ${y} à ${y + haut}`);
+    }
+    await page.setViewportSize(TELEPHONE);
     const lien = await page.locator('#reprendre').boundingBox(), point = [lien.x + 8, lien.y + lien.height / 2];
-    await fermerPar(() => page.mouse.click(...point));
+    for (const ailleurs of [point, [5, 5]]) {  // sur la carte, au-dessus d'un lien de la page, puis à côté : rien ne se ferme, et la page n'a rien reçu
+      await page.mouse.click(...ailleurs);
+      assert.deepEqual(await page.evaluate(() => [document.querySelector('dialog').open, location.hash]), [true, '']);
+    }
+    await fermerPar(() => bouton.click());
     assert.equal(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest('a')?.id, point), 'reprendre');
+    await page.emulateMedia({ reducedMotion: 'reduce' });  // la suite ne dépend plus des animations
     await toucherRose();
     await fermerPar(() => page.keyboard.press('Escape'));
     await toucherRose();
@@ -628,6 +636,53 @@ describe('coran.html', { concurrency: 4 }, () => {
     assert.ok(await bouton.evaluate(b => b === document.activeElement));
     await fermerPar(() => page.keyboard.press('Enter'));
     assert.deepEqual(page.erreurs, []);
+  });
+
+  test('une lueur fait le tour du filet d’or, sans passer sur le message', async () => {
+    const page = await ouvrir(), billet = page.locator('dialog');
+    await page.evaluate(() => { document.getElementById('rose').click(); });
+    await billet.waitFor();
+    assert.equal(await billet.evaluate(b => {
+      const tours = b.getAnimations({ subtree: true }).filter(a => a.effect.getTiming().iterations === Infinity || a.finish());
+      window.lueur = tours[0];
+      return tours.length;
+    }), 1);
+    // Photographie la carte, la lueur arrêtée à ce moment de son tour, ou éteinte
+    const photo = async moment => {
+      await page.evaluate(moment => {
+        const { delay, duration } = lueur.effect.getTiming();
+        lueur.effect.target.style.visibility = moment === undefined ? 'hidden' : '';
+        lueur.pause();
+        lueur.currentTime = delay + duration * (moment ?? 0);
+      }, moment);
+      return (await page.screenshot()).toString('base64');
+    };
+    const eteinte = await photo(), eclaires = [];
+    for (const moment of [0, .25, .5, .75]) {
+      eclaires.push(await page.evaluate(async photos => {
+        const [allumee, eteinte] = await Promise.all(photos.map(async photo => {
+          const image = new Image();
+          image.src = `data:image/png;base64,${photo}`;
+          await image.decode();
+          const toile = new OffscreenCanvas(image.width, image.height).getContext('2d');
+          toile.drawImage(image, 0, 0);
+          return toile.getImageData(0, 0, image.width, image.height);
+        }));
+        const carte = document.querySelector('dialog').getBoundingClientRect(), p = document.querySelector('dialog p').getBoundingClientRect();
+        let droite = 0, bas = 0, surLeMessage = 0;
+        for (let k = 0; k < allumee.data.length; k += 4) {
+          const lumiere = Math.abs(allumee.data[k + 2] - eteinte.data[k + 2]), x = k / 4 % allumee.width, y = Math.floor(k / 4 / allumee.width);
+          if (lumiere < 8) continue;
+          droite += lumiere * (x - carte.x - carte.width / 2);
+          bas += lumiere * (y - carte.y - carte.height / 2);
+          surLeMessage += x > p.left && x < p.right && y > p.top && y < p.bottom;
+        }
+        return { cote: Math.atan2(droite, -bas) * 180 / Math.PI, surLeMessage };
+      }, [await photo(moment), eteinte]));
+    }
+    const quarts = eclaires.map(({ cote }, k) => (eclaires[(k + 1) % 4].cote - cote + 360) % 360);
+    assert.ok(quarts.every(q => q > 45 && q < 135), `un tour dans le sens des aiguilles d'une montre : ${quarts.map(Math.round)}`);
+    assert.deepEqual(eclaires.map(e => e.surLeMessage), [0, 0, 0, 0]);
   });
 
   test('une fois le rose choisi, un nouveau message attend chaque jour à l’ouverture, une seule fois', async () => {

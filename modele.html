@@ -249,10 +249,13 @@ summary svg { flex: none; align-self: flex-start; margin: -.25rem .25rem 0 0; fi
 #billet:not([open]) { display: none; }
 #billet::backdrop { background: radial-gradient(circle at 50% 46%, rgb(255 92 168 / .4), rgb(255 92 168 / .13) 18rem, transparent 36rem), rgb(74 8 44 / .86); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 #billet time { font-size: max(.8125rem, calc(var(--cote) * .046)); color: #84446a; }
-#billet p { font: 500 max(1rem, calc(var(--cote) * .077))/1.36 var(--serif); letter-spacing: -.005em; text-wrap: balance; outline: none; }
+#billet p { font: 500 max(1rem, calc(var(--cote) * .077))/1.36 var(--serif); letter-spacing: -.005em; text-wrap: balance; outline: none; max-height: 100%; overflow: auto; } /* page très agrandie : il défile, le bouton reste à l'écran */
 #billet button { min-height: 2.75rem; padding: 0 1.75rem; border: 1px solid #c9a05c; border-radius: 2rem; }
 #billet button:focus-visible { outline-color: #b8226c; }
 #billet i { z-index: -1; overflow: hidden; mix-blend-mode: overlay; -webkit-mask: var(--papier-dore); mask: var(--papier-dore); }
+/* La lueur : un faisceau qui tourne derrière filet.webp, les lignes d'or de la carte et leur halo, qui déborde d'un dixième */
+#billet i + i { --filet: url({{filet}}) 0 0 / 100% 100%; inset: calc(var(--cote) * -.1); mix-blend-mode: normal; -webkit-mask: var(--filet); mask: var(--filet); }
+#billet i + i::before { inset: calc(var(--cote) * -.1) calc(var(--cote) * -.35); background: conic-gradient(rgb(255 205 90 / .5), transparent 3% 74%, rgb(255 178 50 / .5) 86%, rgb(255 196 70) 95%, #ffdb78 98%, rgb(255 205 90 / .5)); }
 
 /* Un verset, une carte */
 .basmala {
@@ -346,7 +349,7 @@ summary:hover, [open] { background: var(--fiche); }
   @keyframes luire { 25%, to { transform: translateX(110%); } }
   .poussiere i { animation: monter var(--t) var(--d) linear infinite; }
   @keyframes monter { 25%, 65% { opacity: .75; } to { translate: 1.25rem -17rem; } }
-  /* Message du jour : le billet se pose comme le livre, une lumière passe sur sa dorure, puis viennent les mots et le bouton */
+  /* Message du jour : le billet se pose comme le livre, une lumière passe sur sa dorure, viennent les mots et le bouton, puis une lueur fait le tour du filet d'or */
   #billet, #billet::backdrop { transition: opacity .3s, display .3s allow-discrete, overlay .3s allow-discrete; }
   #billet:not([open]), #billet:not([open])::backdrop { opacity: 0; }
   #billet::backdrop { animation: apparaitre .5s; }
@@ -354,8 +357,12 @@ summary:hover, [open] { background: var(--fiche); }
   #billet > * { animation: apparaitre .8s .5s backwards; }
   #billet > button { animation-delay: .9s; }
   #billet i::before { animation: glisser 1.8s .4s ease-in-out; }
+  #billet i + i { animation-delay: 1.3s; }
+  /* linear() : même allure le long du filet, qu'il passe près ou loin du centre */
+  #billet i + i::before { animation: tourner 6s 1.3s linear infinite; animation-timing-function: linear(0, .036, .082, .126, .176, .23, .289, .34, .376, .401, .428, .462, .5, .538, .572, .599, .624, .661, .711, .77, .825, .875, .918, .964, 1); }
   @keyframes apparaitre { from { opacity: 0; } }
   @keyframes glisser { to { transform: translateX(110%); } }
+  @keyframes tourner { from { transform: rotate(0); } to { transform: rotate(1turn); } }
   /* Le nouveau thème s'étend depuis son onglet */
   ::view-transition-new(root) { animation: eclore .9s cubic-bezier(.4, 0, .2, 1); }
   @keyframes eclore { from { clip-path: circle(0 at calc(100% - 4rem) 1.5rem); } to { clip-path: circle(115vmax at calc(100% - 4rem) 1.5rem); } }
@@ -381,8 +388,8 @@ summary:hover, [open] { background: var(--fiche); }
 <dialog id="billet" aria-label="Message du jour">
 <time></time>
 <p tabindex="-1" autofocus></p>
-<button aria-label="Amine, fermer">Amine</button>
-<i aria-hidden="true"></i>
+<button aria-label="Amin, fermer">Amin</button>
+<i aria-hidden="true"></i><i aria-hidden="true"></i>
 </dialog>
 
 <section id="accueil">
@@ -437,7 +444,7 @@ summary:hover, [open] { background: var(--fiche); }
   document.addEventListener('click', e => { if (!onglet.contains(e.target)) onglet.open = false; });
   // Retoucher « Rose » fait relire le message
   onglet.addEventListener('click', e => { if (e.target.id === 'rose' && choisi === 'rose') souhaiter(); });
-  billet.addEventListener('click', () => billet.close());
+  billet.querySelector('button').addEventListener('click', () => billet.close());
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', teindre);
 }
 </script>
