@@ -58,7 +58,7 @@ body { background: var(--niche); color: var(--texte); font: 1.0625rem/1.5 var(--
 a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--or-lisible); outline-offset: 2px; }
-.niche :focus-visible, .barre :focus-visible, #theme:not([open]) :focus-visible { outline-color: var(--or-vif); }
+.niche :focus-visible, .barre :focus-visible, #onglets details:not([open]) :focus-visible { outline-color: var(--or-vif); }
 h1, h2 { font-family: var(--serif); font-weight: 500; line-height: 1.15; letter-spacing: -.01em; text-wrap: balance; }
 .ar { font-family: Hafs, serif; font-weight: 400; direction: rtl; }
 /* Chevron commun ; chaque usage l'oriente avec --sens */
@@ -88,7 +88,7 @@ h1, h2 { font-family: var(--serif); font-weight: 500; line-height: 1.15; letter-
 }
 .niche h1, .niche h2 { color: var(--titre-niche); font-size: 2.125rem; }
 /* La lumière tombe du haut de l'arche ; c'est elle qui bouge, pas le livre */
-#accueil .niche::after {
+#accueil .niche::after, #kachf .niche::after {
   content: ""; position: absolute; z-index: -1; top: 1rem; left: 50%; translate: -50%; width: min(100%, 30rem); height: 34rem;
   background: radial-gradient(50% 50%, color-mix(in srgb, var(--lueur) 42%, transparent), transparent);
 }
@@ -100,6 +100,10 @@ h1, h2 { font-family: var(--serif); font-weight: 500; line-height: 1.15; letter-
   -webkit-mask: var(--image-cuir) 0 0 / 100% 100%; mask: var(--image-cuir) 0 0 / 100% 100%;
 }
 .livre::after { background: var(--image-dorure) 0 0 / 100% 100%; filter: var(--eclat, none); }
+/* La Dissipation des ambiguïtés : la vraie couverture, sans la couleur du thème ; kachf_or.webp ne sert qu'au reflet */
+.kachf { --image-cuir: url({{kachf}}); --image-dorure: url({{kachf_or}}); aspect-ratio: 680 / 955; }
+.kachf::before { background: var(--image-cuir) 0 0 / 100% 100%; }
+.kachf::after { content: none; }
 /* Un reflet qui ne touche que l'or */
 .livre i { z-index: 1; overflow: hidden; -webkit-mask: var(--image-dorure) 0 0 / 100% 100%; mask: var(--image-dorure) 0 0 / 100% 100%; }
 .livre i::before, #billet i::before { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 25%, #fffbe9 50%, transparent 75%); transform: translateX(-110%); }
@@ -113,7 +117,7 @@ h1, h2 { font-family: var(--serif); font-weight: 500; line-height: 1.15; letter-
   max-width: 19rem; margin: 2rem auto 0; padding: .85rem 1.25rem; text-align: start; font-size: .9375rem;
   border: 1px solid color-mix(in srgb, var(--or) 60%, transparent); border-radius: .875rem;
 }
-#reprendre:hover { background: color-mix(in srgb, var(--or) 12%, transparent); }
+#reprendre:hover, #ilm a:hover { background: color-mix(in srgb, var(--or) 12%, transparent); }
 #reprendre::after { color: var(--or-vif); }
 #reprendre b { display: block; font: 500 1.25rem/1.3 var(--serif); color: var(--titre-niche); }
 
@@ -121,6 +125,29 @@ h1, h2 { font-family: var(--serif); font-weight: 500; line-height: 1.15; letter-
 .niche .ar small { display: block; font-size: 1.875rem; line-height: 1.3; margin: 4rem 0 .75rem; }
 .niche .sens { font: 1.25rem/1.3 var(--serif); color: var(--or-vif); margin-top: .35rem; }
 
+/* Un livre et sa notice, côte à côte */
+#kachf .niche { display: grid; grid-template-columns: min(42%, 14rem, 45vh) minmax(0, 17rem); justify-content: center; gap: 1.375rem; align-items: center; padding: 2rem 1.25rem 4rem; text-align: start; overflow-wrap: break-word; }
+#kachf .niche .livre { width: auto; margin: 0; }
+#kachf h2 { font-size: clamp(1.375rem, 6.6vw, 2.125rem); }
+#kachf .niche p { margin-top: .5rem; text-wrap: balance; }
+#kachf .niche p + p { margin-top: 1.25rem; }
+#kachf .niche b { display: block; font: 400 1.0625rem/1.3 var(--serif); color: var(--or-vif); }
+#kachf .arche { display: none; }
+#kachf .niche::after { grid-area: 1 / 1 / 2 / 2; top: 50%; translate: -50% -50%; width: 240%; height: 24rem; }
+.notice div { display: flex; flex-wrap: wrap; column-gap: 1.25rem; padding: .8rem 0; border-bottom: 1px solid var(--filet); }
+.notice dt { flex: 0 0 5.75rem; color: var(--sourdine); font-size: .9375rem; line-height: 1.75rem; }
+.notice dd { flex: 1 1 10.5rem; font: 1.125rem/1.75rem var(--serif); color: var(--titre); }
+.notice dd small { display: block; font: .9375rem/1.45 var(--sans); color: var(--sourdine); }
+.notice .ar { font: 2rem/1.6 Hafs, serif; color: var(--or-lisible); text-align: right; }
+#kachf h3 { font: 500 1.5rem/1.2 var(--serif); color: var(--titre); margin: 2.5rem auto .75rem; letter-spacing: -.01em; }
+#kachf .feuille > p { font: 1.125rem/1.65 var(--serif); margin-bottom: .75rem; text-wrap: pretty; }
+#kachf blockquote { padding: .875rem 1.25rem 1.25rem; background: var(--fiche); border-radius: 1rem; font: 1.0625rem/1.6 var(--serif); text-wrap: pretty; }
+#kachf blockquote .ar { font: 1.625rem/2.1 Hafs, serif; color: var(--titre); margin-bottom: .5rem; text-wrap: balance; }
+#kachf li a { display: inline; padding: 0; border: 0; text-decoration: underline; }
+#kachf ol { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+#kachf li { display: grid; grid-template-columns: auto 1fr; column-gap: .875rem; }
+#kachf li b { font: 500 1.125rem/1.35 var(--serif); color: var(--titre); }
+#kachf li .num { grid-row: span 2; }
 /* Feuille ivoire posée sur la niche */
 .feuille {
   position: relative; background: var(--feuille); min-height: 70vh;
@@ -203,14 +230,20 @@ mark { color: inherit; background: linear-gradient(transparent 60%, var(--marque
 .versets .signet { position: absolute; top: 0; right: .25rem; }
 summary svg { flex: none; align-self: flex-start; margin: -.25rem .25rem 0 0; fill: var(--or); }
 
-/* L'onglet des thèmes pend du haut de l'accueil */
-#theme {
-  position: absolute; z-index: 2; top: 0; right: 1rem; overflow: hidden; color: var(--titre);
+/* Les onglets pendent du haut de l'accueil */
+#onglets { position: absolute; z-index: 2; top: 0; right: 1rem; max-width: calc(100% - 2rem); display: flex; align-items: flex-start; gap: .5rem; }
+#onglets details {
+  overflow: hidden; color: var(--titre);
   border: solid color-mix(in srgb, var(--or) 45%, transparent); border-width: 0 1px 1px; border-radius: 0 0 .875rem .875rem;
 }
-#theme:not([open]) { background: var(--niche); color: var(--or-vif); }
-#theme summary { min-height: 2.75rem; padding: 0 1rem; color: inherit; font-size: .9375rem; }
-#theme summary::after { color: inherit; margin-left: auto; }
+#onglets details:not([open]) { background: var(--niche); color: var(--or-vif); }
+#onglets summary { min-height: 2.75rem; padding: 0 1rem; color: inherit; font-size: .9375rem; white-space: nowrap; }
+#onglets summary::after { color: inherit; margin-left: auto; }
+#theme { flex: none; }
+#ilm .livre { animation: none; }
+#ilm a { display: flex; align-items: center; gap: .875rem; padding: .375rem 1rem 1rem; font-size: .875rem; line-height: 1.35; color: var(--sourdine); }
+#ilm b { display: block; font: 500 1.0625rem/1.25 var(--serif); color: var(--titre); text-wrap: balance; }
+#ilm .livre { flex: none; width: 3rem; margin: 0; box-shadow: 0 .375rem .5rem -.125rem var(--ombre); }
 #theme label { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; padding: 0 1.25rem 0 1rem; cursor: pointer; }
 #theme label:last-child { margin-bottom: .5rem; }
 #theme input { -webkit-appearance: none; appearance: none; width: 1.5rem; height: 1.5rem; border: 2px solid var(--carte); border-radius: 50%; box-shadow: 0 0 0 1px var(--filet); }
@@ -281,7 +314,7 @@ summary {
   color: var(--titre); font-weight: 500; cursor: pointer;
 }
 summary::-webkit-details-marker { display: none; }
-summary:focus-visible, .signet:focus-visible { outline-offset: -3px; border-radius: 1.25rem; }
+summary:focus-visible, .signet:focus-visible, #ilm a:focus-visible { outline-offset: -3px; border-radius: 1.25rem; }
 summary::after { color: var(--or-lisible); translate: 0 -.15em; }
 ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 summary:hover, [open] { background: var(--fiche); }
@@ -312,11 +345,16 @@ summary:hover, [open] { background: var(--fiche); }
   .niche .ar { font-size: clamp(4.5rem, 6vw, 6.5rem); }
   .niche .ar small { margin-block: 0; }
   .niche > * { flex: none; }
+  #kachf .arche { display: block; }
+  #kachf .niche::after { top: 1rem; translate: -50%; width: 100%; height: 34rem; }
+  #kachf .niche { display: flex; gap: 0; text-align: center; padding: 3rem 3rem 2rem; }
+  #kachf .niche .livre { width: min(17rem, 60vh - 12rem); margin: min(7.5rem, 14.5vh) auto 2rem; }
+  #kachf h2 { font-size: 2.125rem; }
   .barre { align-self: start; background: none; padding-inline: 1.25rem; }
   .barre b { display: none; }
   .feuille { grid-area: 1 / 2; margin: 0; min-height: 100vh; border-radius: 2.25rem 0 0 2.25rem; padding: 3rem clamp(1.5rem, 4vw, 4rem) 4rem; }
   #accueil .feuille { padding-top: 4.25rem; }
-  #theme { right: clamp(1.5rem, 4vw, 4rem); }
+  #onglets { right: clamp(1.5rem, 4vw, 4rem); }
   article { scroll-margin-top: 1.5rem; }
   article > .ar { font-size: 2.125rem; padding-inline: 1.75rem; }
   .fr, summary, .tafsir, .notes { padding-inline: 1.75rem; }
@@ -349,6 +387,11 @@ summary:hover, [open] { background: var(--fiche); }
   @keyframes luire { 25%, to { transform: translateX(110%); } }
   .poussiere i { animation: monter var(--t) var(--d) linear infinite; }
   @keyframes monter { 25%, 65% { opacity: .75; } to { translate: 1.25rem -17rem; } }
+  /* La Dissipation des ambiguïtés sort de la brume, qui se lève en deux nappes ; un reflet passe sur l'or, puis plus rien ne bouge */
+  #kachf .livre i::before { animation-iteration-count: 1; }
+  .brume { --cote: 1; position: absolute; inset: -22% -48%; opacity: 0; pointer-events: none; background: url({{brume}}) 0 0 / 100% 100%; animation: dissiper 2.8s ease-out; }
+  .brume + .brume { --cote: -1; animation-duration: 3.6s; }
+  @keyframes dissiper { from { opacity: 1; transform: scale(var(--cote), 1); } 15% { opacity: 1; } to { opacity: 0; transform: translate(calc(var(--cote) * -18%), -16%) scale(calc(var(--cote) * 1.35), 1.35); } }
   /* Message du jour : le billet se pose comme le livre, une lumière passe sur sa dorure, viennent les mots et le bouton, puis une lueur fait le tour du filet d'or */
   #billet, #billet::backdrop { transition: opacity .3s, display .3s allow-discrete, overlay .3s allow-discrete; }
   #billet:not([open]), #billet:not([open])::backdrop { opacity: 0; }
@@ -393,12 +436,18 @@ summary:hover, [open] { background: var(--fiche); }
 </dialog>
 
 <section id="accueil">
-<details id="theme">
+<div id="onglets">
+<details id="ilm" name="onglet">
+<summary>3’ilm</summary>
+<a href="#kachf"><span class="livre kachf" aria-hidden="true"></span><span><b>La Dissipation des ambiguïtés</b>Kachf ach-Chubuhât</span></a>
+</details>
+<details id="theme" name="onglet">
 <summary>Thème</summary>
 <label><input type="radio" name="theme" id="bleu" checked>Bleu</label>
 <label><input type="radio" name="theme" id="vert">Vert</label>
 <label><input type="radio" name="theme" id="rose">Rose (pour Manel)</label>
 </details>
+</div>
 <script>
 // Le thème est posé dès l'en-tête, avant le premier affichage ; ici, l'onglet le reprend sans attendre la fin du chargement
 {
@@ -441,7 +490,7 @@ summary:hover, [open] { background: var(--fiche); }
     } else { poser(); suivre(); }
     try { localStorage.theme = choisi; } catch { /* le choix vaut alors pour la visite */ }
   });
-  document.addEventListener('click', e => { if (!onglet.contains(e.target)) onglet.open = false; });
+  document.addEventListener('click', e => document.querySelectorAll('#onglets details').forEach(o => { if (!o.contains(e.target) || e.target.closest('a')) o.open = false; }));
   // Retoucher « Rose » fait relire le message
   onglet.addEventListener('click', e => { if (e.target.id === 'rose' && choisi === 'rose') souhaiter(); });
   billet.querySelector('button').addEventListener('click', () => billet.close());
@@ -484,6 +533,50 @@ summary:hover, [open] { background: var(--fiche); }
 <footer>
 <p>Texte arabe : lecture de Hafs, graphie et police du Complexe du Roi Fahd (Médine). Traduction : <a href="https://quranenc.com/fr/browse/french_hameedullah">Muhammad Hamidullah</a>, revue par le centre Rowwad, {{version_traduction}}. Tafsir : <a href="https://quranenc.com/fr/browse/french_mokhtasar">Al-Mukhtasar, résumé de l’exégèse du noble Coran</a>, Centre Tafsir d’études coraniques, {{version_tafsir}}. Textes publiés par QuranEnc.com et reproduits sans modification le {{date}}.</p>
 </footer>
+</div>
+</section>
+<section id="kachf" aria-labelledby="titre-kachf">
+<p class="barre"><a href="#ilm">Accueil</a><b>3’ilm</b></p>
+<header class="niche">
+<svg class="arche" aria-hidden="true"><use href="#arche"/></svg>
+<div class="livre kachf" role="img" aria-label="Le livre, relié en noir et or"><i></i><span class="brume"></span><span class="brume"></span></div>
+<div>
+<h2 id="titre-kachf">La Dissipation des ambiguïtés</h2>
+<p>Kachf ach-Chubuhât</p>
+<p><b>Muhammad ibn ‘Abd al-&#8288;Wahhâb</b>Commenté par Sâlih al-&#8288;Fawzân</p>
+</div>
+</header>
+<div class="feuille">
+<dl class="notice">
+<div><dt>Titre original</dt><dd><span class="ar" lang="ar" dir="rtl">شَرۡحُ كَشۡفِ الشُّبُهَاتِ</span><small>Charh Kachf ach-Chubuhât</small></dd></div>
+<div><dt>Auteur</dt><dd>Muhammad ibn ‘Abd al-&#8288;Wahhâb<small>1703–1792 (1115–&#8288;1206&nbsp;de&nbsp;l’Hégire)</small></dd></div>
+<div><dt>Commentaire</dt><dd>Sâlih ibn Fawzân al-&#8288;Fawzân<small>Achevé en 1998</small></dd></div>
+<div><dt>Sujet</dt><dd>Le tawhid&nbsp;: n’adorer qu’Allah<small>Croyance (‘aqida)</small></dd></div>
+<div><dt>Édition</dt><dd>Ibn Badis, en français<small>Relié, 17&nbsp;×&nbsp;24&nbsp;cm, environ 230&nbsp;pages<br>ISBN 979-10-91925-51-8</small></dd></div>
+</dl>
+<h3>De quoi parle le livre</h3>
+<p>Une «&nbsp;chubha&nbsp;», au pluriel «&nbsp;chubuhât&nbsp;», est un argument qui a l’apparence du vrai. L’auteur reprend ceux qu’on avançait de son temps pour invoquer des prophètes ou des saints. Il y répond par des versets et des hadiths.</p>
+<p>Son idée centrale&nbsp;: reconnaître qu’Allah est le seul Créateur ne suffit pas. L’invocation, le vœu, le sacrifice et l’appel au secours ne reviennent qu’à&nbsp;Lui.</p>
+<p>Son épître est courte, environ 4&nbsp;900&nbsp;mots en arabe. Sâlih al-&#8288;Fawzân l’explique passage par passage.</p>
+<h3>Les premiers mots de l’épître</h3>
+<blockquote>
+<p class="ar" lang="ar" dir="rtl">اعۡلَمۡ رَحِمَكَ اللَّهُ أَنَّ التَّوۡحِيدَ هُوَ إِفۡرَادُ اللَّهِ بِالعِبَادَةِ وَهُوَ دِينُ الرُّسُلِ الَّذِي أَرۡسَلَهُمُ اللَّهُ بِهِ إِلَى عِبَادِهِ</p>
+<p>Sache, qu’Allah te fasse miséricorde, que le tawhid consiste à vouer l’adoration à Allah seul. C’est la religion des messagers, celle qu’Il les a chargés de porter à Ses serviteurs.</p>
+</blockquote>
+<h3>Son plan</h3>
+<ol>
+<li><span class="num">1</span><b>Le tawhid, religion des messagers</b><span>Ce à quoi ils ont appelé, et ce que croyaient leurs adversaires.</span></li>
+<li><span class="num">2</span><b>Une réponse générale</b><span>Partir des versets clairs pour comprendre ceux qui prêtent à confusion (<a href="#v3-7">Âl&nbsp;‘Imrân, verset&nbsp;7</a>).</span></li>
+<li><span class="num">3</span><b>Les réponses détaillées</b><span>Les arguments repris un par un, à commencer par les trois que l’auteur juge les plus importants.</span></li>
+<li><span class="num">4</span><b>La conclusion</b><span>Le tawhid se vit par le cœur, la langue et les actes.</span></li>
+</ol>
+<h3>L’auteur</h3>
+<p>Muhammad ibn ‘Abd al-&#8288;Wahhâb naît en 1703 à al-&#8288;‘Uyayna, dans le Najd, au centre de l’Arabie. Son père, juge de la ville, lui enseigne le Coran et le droit hanbalite. Il étudie ensuite à La&nbsp;Mecque, à Médine et à Bassora.</p>
+<p>De retour dans le Najd, il appelle à n’adorer qu’Allah et s’oppose au culte des saints. En 1744, il s’allie à l’émir Muhammad ibn Sa‘ûd, fondateur du premier État saoudien. Il enseigne à ad-&#8288;Dir‘iyya jusqu’à sa mort, en 1792.</p>
+<p>Il a aussi écrit «&nbsp;Le Livre du tawhid&nbsp;», «&nbsp;Les Trois Principes&nbsp;» et «&nbsp;Les Quatre Règles&nbsp;».</p>
+<h3>Le commentateur</h3>
+<p>Sâlih ibn Fawzân al-&#8288;Fawzân naît en 1935 dans la région d’al-&#8288;Qassîm, en Arabie saoudite. Il étudie la charia à Riyad, jusqu’au doctorat, et suit l’enseignement d’Ibn Bâz. Membre du Conseil des grands savants, il est nommé grand mufti d’Arabie saoudite en octobre 2025.</p>
+<footer><p>Notice et traduction écrites pour ce site, d’après le <a href="https://ar.wikisource.org/wiki/%D9%83%D8%B4%D9%81_%D8%A7%D9%84%D8%B4%D8%A8%D9%87%D8%A7%D8%AA">texte arabe de l’épître</a>, l’<a href="https://www.encyclopedia.com/people/philosophy-and-religion/islam-biographies/muhammad-ibn-abd-al-wahhab">Encyclopedia of Religion</a> et <a href="https://saudipedia.com/fr/saleh-ben-fawzan-al-fawzan">Saudipedia</a>. Couverture&nbsp;: éditions Ibn Badis.</p></footer>
 </div>
 </section>
 {{sourates}}

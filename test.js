@@ -141,6 +141,50 @@ describe('coran.html', { concurrency: 4 }, () => {
     });
   }
 
+  for (const [appareil, viewport, infos] of [['telephone', TELEPHONE, '#kachf .niche > div:last-of-type'], ['ordinateur', ORDINATEUR, '.notice']])
+    test(`${appareil} : l’onglet 3’ilm, à côté de Thème, ouvre la page du livre, sa couverture à côté des infos`, async () => {
+      const page = await ouvrir('#v2-140', { viewport }), cadre = selecteur => page.locator(selecteur).boundingBox();
+      await page.locator('#s2 .barre a').click();
+      await page.evaluate(() => scrollTo(0, 0));
+      const onglets = async () => {
+        const [ilm, theme] = [await cadre('#ilm'), await cadre('#theme')];
+        assert.ok(ilm.y === 0 && theme.y === 0 && ilm.x >= 0 && ilm.x + ilm.width <= theme.x && theme.x - ilm.x - ilm.width < 16 && theme.x + theme.width <= viewport.width, JSON.stringify([ilm, theme]));
+        return [ilm.height, theme.height];
+      };
+      const [hauteur, pareille] = await onglets();
+      assert.ok(hauteur === pareille && hauteur >= 44);
+      assert.equal(await page.locator('#ilm summary').textContent(), '3’ilm');
+      await page.locator('#ilm summary').click();
+      await onglets();
+      await page.getByRole('link', { name: 'La Dissipation des ambiguïtés' }).click();
+      assert.deepEqual(await visibles(page, 'section'), ['kachf']);
+      assert.equal(await page.locator('#onglets [open]').count(), 0, 'refermé, même si l’on revient en arrière d’un geste');
+      const livre = await cadre('#kachf .livre'), notice = await cadre(infos);
+      assert.ok(notice.x >= livre.x + livre.width && notice.y < livre.y + livre.height && livre.y < notice.y + notice.height, JSON.stringify([livre, notice]));
+      const infosDuLivre = await page.locator('.notice').textContent();
+      for (const info of ['Muhammad ibn ‘Abd al-Wahhâb', 'Sâlih ibn Fawzân al-Fawzân', 'Ibn Badis'])
+        assert.ok(infosDuLivre.replace(/\u2060/g, '').includes(info), info);
+      assert.ok(infosDuLivre.includes('ISBN 979-10-91925-51-8'), 'l’ISBN se copie sans signe invisible');
+      // la photo de la couverture s'affiche, sans être étirée
+      const ecart = await page.locator('#kachf .livre').evaluate(async livre => {
+        const image = new Image();
+        image.src = getComputedStyle(livre, '::before').backgroundImage.slice(5, -2);
+        await image.decode();
+        return image.naturalWidth / image.naturalHeight - livre.clientWidth / livre.clientHeight;
+      });
+      assert.ok(Math.abs(ecart) < .005, `${ecart}`);
+      // parcourir cette page ne fait pas perdre le verset où l'on en était
+      await page.locator('#kachf footer').scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      await page.locator('#kachf .barre a').click();
+      assert.deepEqual(await visibles(page, 'section'), ['accueil']);
+      assert.equal(await page.locator('#reprendre').getAttribute('href'), '#v2-140');
+      await page.goBack();
+      await page.getByRole('link', { name: 'Âl ‘Imrân, verset 7' }).click();
+      assert.deepEqual(await visibles(page, 'section'), ['s3']);
+      assert.deepEqual(page.erreurs, []);
+    });
+
   test('l’accueil propose Al-Fâtiha, puis le dernier verset lu', async () => {
     const page = await ouvrir('', { viewport: ORDINATEUR });
     const reprendre = page.locator('#reprendre');
@@ -172,6 +216,12 @@ describe('coran.html', { concurrency: 4 }, () => {
     await page.waitForTimeout(600);  // le volet se déroule
     await page.getByLabel('Vert').check({ force: true });  // sans JavaScript, Playwright attendrait une image qui ne vient pas
     assert.notEqual(await teinte(page), bleu);
+    // ni l'autre onglet, dont la place est prise à celui-ci, ni la page de son livre
+    await page.locator('#ilm summary').click();
+    assert.deepEqual(await page.locator('#onglets [open]').evaluateAll(d => d.map(e => e.id)), ['ilm']);
+    await page.waitForTimeout(600);
+    await page.locator('#ilm a').click();
+    assert.equal(await page.locator('#kachf').isVisible(), true);
   });
 
   test('chercher un mot trouve tous ses versets, sans accents ni majuscules', async () => {
@@ -403,13 +453,15 @@ describe('coran.html', { concurrency: 4 }, () => {
     assert.equal(await demain.locator('dialog[open]').count(), 0);  // le message du jour a été lu en choisissant le rose
   });
 
-  test('l’onglet des thèmes se referme quand on touche ailleurs', async () => {
+  test('un seul onglet reste ouvert, et il se referme quand on touche ailleurs', async () => {
     const page = await ouvrir();
+    await page.locator('#ilm summary').click();
     await page.locator('#theme summary').click();
+    assert.equal(await page.locator('#ilm[open]').count(), 0);
     await page.locator('#theme label').nth(1).click();
     assert.equal(await page.locator('#theme[open]').count(), 1);  // on peut comparer les thèmes sans rouvrir
     await page.locator('#accueil h1').click();
-    assert.equal(await page.locator('#theme[open]').count(), 0);
+    assert.equal(await page.locator('#onglets [open]').count(), 0);
   });
 
   test('le thème choisi s’affiche d’emblée, sans éclair bleu, même sur un appareil lent', async () => {
@@ -511,6 +563,15 @@ describe('coran.html', { concurrency: 4 }, () => {
       const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
       assert.ok(fonts.length && fonts.every(f => f.isCustomFont), `${selector} : ${fonts.map(f => f.familyName)}`);
     }
+    // écrite à la main, la page du livre ne doit contenir aucun signe absent de ces polices
+    await page.evaluate(() => { location.hash = '#kachf'; });
+    const { nodeIds } = await cdp.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector: '#kachf :is(h2, h3, p, b, dt, dd, small, span)' });
+    assert.ok(nodeIds.length > 40);
+    for (const nodeId of nodeIds) {
+      const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+      const { outerHTML } = await cdp.send('DOM.getOuterHTML', { nodeId });
+      assert.ok(fonts.every(f => f.isCustomFont), `${outerHTML} : ${fonts.map(f => f.familyName)}`);
+    }
   });
 
   test('rien ne déborde ni n’est rogné à 360 px, toutes fiches déroulées', async () => {
@@ -529,6 +590,9 @@ describe('coran.html', { concurrency: 4 }, () => {
       return scrollWidth > 360 ? [`${section.id} : ${scrollWidth} px`, ...rognes] : rognes;
     }));
     assert.deepEqual(fautes, []);
+    // les infos du livre tiennent encore quand le texte est affiché deux fois plus grand
+    await page.evaluate(() => { location.hash = '#kachf'; document.documentElement.style.fontSize = '200%'; });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 360);
   });
 
   test('l’accueil est vivant, la lecture reste calme, et rien ne bouge si l’appareil le demande', async () => {
@@ -542,17 +606,19 @@ describe('coran.html', { concurrency: 4 }, () => {
       await page.evaluate(() => { location.hash = '#v2-255'; });
       await page.locator('#v2-255 summary').click();
       const lecture = await compter();
+      await page.evaluate(() => { location.hash = '#kachf'; });
+      const livre = await compter();
       await page.evaluate(() => { document.getElementById('vert').click(); });
       await page.waitForFunction(() => document.documentElement.className === 'vert');
       await page.evaluate(() => new Promise(requestAnimationFrame));
       const theme = await compter();
       await page.evaluate(() => { document.getElementById('rose').click(); });
       await page.locator('dialog[open]').waitFor();
-      return [accueil, lecture, theme, await compter()];
+      return [accueil, lecture, livre, theme, await compter()];
     };
     const vivant = { brefs: true, sansFin: true }, brefs = { brefs: true, sansFin: false }, rien = { brefs: false, sansFin: false };
-    assert.deepEqual(await mouvements('no-preference'), [vivant, brefs, brefs, vivant]);
-    assert.deepEqual(await mouvements('reduce'), [rien, rien, rien, rien]);
+    assert.deepEqual(await mouvements('no-preference'), [vivant, brefs, brefs, brefs, vivant]);
+    assert.deepEqual(await mouvements('reduce'), [rien, rien, rien, rien, rien]);
   });
 
   test('le nouveau thème s’étend depuis l’onglet, et le dernier choisi gagne', async () => {

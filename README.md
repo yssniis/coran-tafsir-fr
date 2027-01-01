@@ -27,3 +27,4 @@ cp en-ligne/* ../site/ && git -C ../site commit -am "Nouvelle version" && git -C
 - Texte de contrôle : [Tanzil Project](https://tanzil.net), CC BY 3.0. Noms des sourates : [alquran.cloud](https://alquran.cloud).
 - Police arabe : KFGQPC HAFS, Complexe du Roi Fahd (Médine). Polices latines : Source Serif et Source Sans, SIL Open Font License.
 - Images du livre et du billet : créées avec Higgsfield (`filet.webp`, qui découpe la lueur, est tiré du billet) ; la calligraphie est écrite avec la police ci-dessus.
+- Livre « La Dissipation des ambiguïtés » : couverture des éditions Ibn Badis (`kachf.webp`, d'après une photo ; `kachf_or.webp` en isole l'or, pour le reflet). La brume, `brume.webp`, est créée avec Higgsfield.
