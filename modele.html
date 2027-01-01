@@ -94,7 +94,7 @@ h1, h2 { font-family: var(--serif); font-weight: 500; line-height: 1.15; letter-
 }
 /* Le livre : un cuir gris teinté par le thème, et sa dorure posée dessus */
 .livre { position: relative; aspect-ratio: 640 / 887; width: min(10.75rem, 45vw); margin: 8.75rem auto 1.875rem; background: linear-gradient(transparent 80%, var(--ombre)); box-shadow: 0 2.25rem 2.5rem -1rem var(--ombre), 0 .5rem 1rem -.25rem var(--ombre); }
-.livre::before, .livre::after, .livre i { content: ""; position: absolute; inset: 0; }
+.livre::before, .livre::after, .livre i, #billet i { content: ""; position: absolute; inset: 0; }
 .livre::before {
   background: linear-gradient(var(--fard, transparent) 0 0), var(--image-cuir) 0 0 / 100% 100%, var(--cuir); background-blend-mode: normal, multiply;
   -webkit-mask: var(--image-cuir) 0 0 / 100% 100%; mask: var(--image-cuir) 0 0 / 100% 100%;
@@ -102,7 +102,7 @@ h1, h2 { font-family: var(--serif); font-weight: 500; line-height: 1.15; letter-
 .livre::after { background: var(--image-dorure) 0 0 / 100% 100%; filter: var(--eclat, none); }
 /* Un reflet qui ne touche que l'or */
 .livre i { z-index: 1; overflow: hidden; -webkit-mask: var(--image-dorure) 0 0 / 100% 100%; mask: var(--image-dorure) 0 0 / 100% 100%; }
-.livre i::before { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 25%, #fffbe9 50%, transparent 75%); transform: translateX(-110%); }
+.livre i::before, #billet i::before { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 25%, #fffbe9 50%, transparent 75%); transform: translateX(-110%); }
 .poussiere i { position: absolute; top: 24rem; width: 2px; height: 2px; border-radius: 50%; background: var(--arche); opacity: 0; }
 .niche h1 { max-width: 16rem; margin-inline: auto; }
 .niche > p { margin: .75rem auto 0; max-width: 19rem; text-wrap: balance; opacity: .85; }
@@ -237,19 +237,22 @@ summary svg { flex: none; align-self: flex-start; margin: -.25rem .25rem 0 0; fi
 .aller p { display: grid; grid-template-columns: repeat(auto-fill, minmax(3rem, 1fr)); gap: .375rem; margin-top: 1rem; }
 .aller a { display: grid; place-items: center; height: 3rem; background: var(--etoile) center / contain no-repeat; font: 600 .875rem var(--sans); }
 .aller a:hover { color: var(--or-lisible); }
-/* Le vœu qui accompagne le thème rose : un cœur de cuir, la phrase dorée dessus. Sa place est fixée ici : dans Safari, la fenêtre quitte le premier plan avant d'avoir fini de s'effacer */
-#union { --cote: min(20rem, 84vw, 62vh); position: fixed; inset: 0; z-index: 2; margin: auto; padding: 0; border: 0; background: none; width: fit-content; height: fit-content; max-width: none; max-height: none; overflow: visible; text-align: center; color: #fff; }
-#union:not([open]) { display: none; }
-#union::backdrop { background: radial-gradient(circle at 50% 46%, rgb(255 92 168 / .4), rgb(255 92 168 / .13) 18rem, transparent 36rem), rgb(74 8 44 / .86); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-.coeur, .coeur::after { --image-coeur: url({{coeur}}) center / contain no-repeat; }
-.coeur { position: relative; width: var(--cote); aspect-ratio: 872 / 822; padding-top: calc(var(--cote) * .21); background: var(--image-coeur); filter: drop-shadow(0 1.25rem 1.5rem rgb(45 5 26 / .55)); }
-.coeur p {
-  font: 500 calc(var(--cote) * .105)/1.15 var(--serif); letter-spacing: -.01em; filter: drop-shadow(0 1px 1px rgb(90 5 48 / .6));
-  background: linear-gradient(100deg, #ffecca 10%, #fffaf0 38%, #ffecca 62%, #fff6e4 90%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+/* Le message du jour du thème rose : un billet à l'arche dorée, en papier de jour comme de nuit. Sa place est fixée ici : dans Safari, la fenêtre quitte le premier plan avant d'avoir fini de s'effacer */
+#billet {
+  --cote: min(22rem, 88vw, 62vh); --papier-dore: url({{billet}}) center / 100% 100% no-repeat;
+  position: fixed; inset: 0; z-index: 2; margin: auto; width: var(--cote); height: calc(var(--cote) * 1.516); max-width: none; max-height: none; overflow: visible; border: 0;
+  display: grid; grid-template-rows: auto 1fr auto; place-items: center; padding: calc(var(--cote) * .36) calc(var(--cote) * .12) calc(var(--cote) * .125); text-align: center;
+  background: var(--papier-dore); box-shadow: 0 3.5rem 2.5rem -2.5rem rgb(30 3 17 / .75); color: #5a0f36;
 }
-.coeur p + p { margin-top: .3em; }
-#union button { min-height: 2.75rem; margin-top: 1.25rem; padding: 0 1.5rem; border-radius: 2rem; background: rgb(255 255 255 / .16); }
-#union :focus-visible { outline-color: #fff; }
+@supports (height: 1dvh) { #billet { --cote: min(22rem, 88vw, 62dvh); } }
+@media (prefers-color-scheme: dark) { #billet { opacity: .93; } }
+#billet:not([open]) { display: none; }
+#billet::backdrop { background: radial-gradient(circle at 50% 46%, rgb(255 92 168 / .4), rgb(255 92 168 / .13) 18rem, transparent 36rem), rgb(74 8 44 / .86); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+#billet time { font-size: max(.8125rem, calc(var(--cote) * .046)); color: #84446a; }
+#billet p { font: 500 max(1rem, calc(var(--cote) * .077))/1.36 var(--serif); letter-spacing: -.005em; text-wrap: balance; outline: none; }
+#billet button { min-height: 2.75rem; padding: 0 1.75rem; border: 1px solid #c9a05c; border-radius: 2rem; }
+#billet button:focus-visible { outline-color: #b8226c; }
+#billet i { z-index: -1; overflow: hidden; mix-blend-mode: overlay; -webkit-mask: var(--papier-dore); mask: var(--papier-dore); }
 
 /* Un verset, une carte */
 .basmala {
@@ -343,26 +346,16 @@ summary:hover, [open] { background: var(--fiche); }
   @keyframes luire { 25%, to { transform: translateX(110%); } }
   .poussiere i { animation: monter var(--t) var(--d) linear infinite; }
   @keyframes monter { 25%, 65% { opacity: .75; } to { translate: 1.25rem -17rem; } }
-  /* Vœu du thème rose : le cœur éclôt et bat, une lumière passe et laisse la phrase dorée derrière elle. « #union .coeur » passe avant « [open] > :not(summary) » */
-  #union, #union::backdrop { transition: opacity .3s, display .3s allow-discrete, overlay .3s allow-discrete; }
-  #union:not([open]), #union:not([open])::backdrop { opacity: 0; }
-  #union::backdrop { animation: apparaitre .5s; }
-  #union .coeur { animation: naitre .9s cubic-bezier(.3, 1.4, .5, 1), battre 2.8s 1.1s ease-in-out infinite; }
-  .coeur p { animation: dorer 1.5s .25s ease-in-out backwards; }
-  .coeur::after {
-    content: ""; position: absolute; inset: 0; -webkit-mask: var(--image-coeur); mask: var(--image-coeur);
-    background: linear-gradient(105deg, transparent 45%, rgb(255 244 224 / .55) 50%, transparent 55%) 2.5% 0 / 300% 100% no-repeat; animation: balayer 1.5s .25s ease-in-out backwards;
-  }
-  #union button { animation: apparaitre .6s 1.3s backwards; }
+  /* Message du jour : le billet se pose comme le livre, une lumière passe sur sa dorure, puis viennent les mots et le bouton */
+  #billet, #billet::backdrop { transition: opacity .3s, display .3s allow-discrete, overlay .3s allow-discrete; }
+  #billet:not([open]), #billet:not([open])::backdrop { opacity: 0; }
+  #billet::backdrop { animation: apparaitre .5s; }
+  #billet { animation: poser 1s cubic-bezier(.2, .7, .2, 1); }
+  #billet > * { animation: apparaitre .8s .5s backwards; }
+  #billet > button { animation-delay: .9s; }
+  #billet i::before { animation: glisser 1.8s .4s ease-in-out; }
   @keyframes apparaitre { from { opacity: 0; } }
-  @keyframes naitre { from { opacity: 0; transform: scale(.4); } }
-  @keyframes battre { 24%, to { scale: 1; } 8% { scale: 1.045; } 15% { scale: 1.005; } 19% { scale: 1.025; } }
-  /* La phrase naît juste derrière le trait de lumière : mêmes positions, même allure */
-  @keyframes balayer { from { background-position: 97.5% 0; } }
-  @keyframes dorer {
-    from, to { mask: linear-gradient(to right, #000 45%, transparent 50%) 2.5% 0 / 300% 100%; }
-    from { mask-position: 97.5% 0; }
-  }
+  @keyframes glisser { to { transform: translateX(110%); } }
   /* Le nouveau thème s'étend depuis son onglet */
   ::view-transition-new(root) { animation: eclore .9s cubic-bezier(.4, 0, .2, 1); }
   @keyframes eclore { from { clip-path: circle(0 at calc(100% - 4rem) 1.5rem); } to { clip-path: circle(115vmax at calc(100% - 4rem) 1.5rem); } }
@@ -385,9 +378,11 @@ summary:hover, [open] { background: var(--fiche); }
 <symbol id="signet" viewBox="0 0 18 32"><path d="M.75-9V30.5L9 24l8.25 6.5V-9"/></symbol>
 </svg>
 
-<dialog id="union" aria-labelledby="voeu">
-<div class="coeur" id="voeu"><p>Qu’Allah <br>nous unisse</p><p>Je t’aime</p></div>
-<button>Fermer</button>
+<dialog id="billet" aria-label="Message du jour">
+<time></time>
+<p tabindex="-1" autofocus></p>
+<button aria-label="Amine, fermer">Amine</button>
+<i aria-hidden="true"></i>
 </dialog>
 
 <section id="accueil">
@@ -400,23 +395,49 @@ summary:hover, [open] { background: var(--fiche); }
 <script>
 // Le thème est posé dès l'en-tête, avant le premier affichage ; ici, l'onglet le reprend sans attendre la fin du chargement
 {
-  const racine = document.documentElement, onglet = document.getElementById('theme'), union = document.getElementById('union'), choix = document.getElementById(racine.className);
+  const racine = document.documentElement, onglet = document.getElementById('theme'), billet = document.getElementById('billet'), choix = document.getElementById(racine.className);
   // La barre du navigateur suit le thème
   const teindre = () => document.querySelectorAll('[name=theme-color]').forEach(m => { m.content = getComputedStyle(document.body).backgroundColor; });
   if (choix) choix.checked = true;
   teindre();
+
+  // Le message du jour change à minuit, heure du lecteur ; la liste finie, elle recommence
+  const voeux = {{voeux}};
+  const jour = () => Math.floor(Date.now() / 864e5 - new Date().getTimezoneOffset() / 1440);
+  let lu;
+  const souhaiter = () => {
+    if (billet.open || !billet.showModal) return;
+    const [date, message] = billet.children;
+    lu = jour();
+    try { localStorage.voeu = lu; } catch { /* retenu alors pour la visite */ }
+    date.textContent = new Date().toLocaleDateString('fr', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/\b1\b/, '1er');
+    message.textContent = voeux.at((lu - 20819) % voeux.length);  // 20819 : le 1er janvier 2027, jour du premier message
+    billet.showModal();
+  };
+  // Une fois le rose choisi, il attend à la première ouverture du jour, ou au retour sur une page restée ouverte
+  const saluer = () => {
+    try { lu = localStorage.voeu ?? lu; } catch { /* voir plus haut */ }
+    if (racine.className === 'rose' && !document.hidden && lu != jour()) souhaiter();
+  };
+  saluer();
+  document.addEventListener('visibilitychange', saluer);
+
+  let choisi = racine.className;
   onglet.addEventListener('change', e => {
+    choisi = e.target.id;
     const poser = () => { racine.className = e.target.id; teindre(); };
-    const souhaiter = () => { if (e.target.id === 'rose' && e.target.checked && !union.open) union.showModal?.(); };
+    const suivre = () => { if (e.target.id === 'rose' && e.target.checked) souhaiter(); };
     if (document.startViewTransition) {
       const passage = document.startViewTransition(poser);
-      passage.finished.then(souhaiter);
+      passage.finished.then(suivre);
       passage.ready.catch(() => { /* un choix plus récent interrompt l'animation : ce n'est pas une erreur */ });
-    } else { poser(); souhaiter(); }
-    try { localStorage.theme = e.target.id; } catch { /* le choix vaut alors pour la visite */ }
+    } else { poser(); suivre(); }
+    try { localStorage.theme = choisi; } catch { /* le choix vaut alors pour la visite */ }
   });
   document.addEventListener('click', e => { if (!onglet.contains(e.target)) onglet.open = false; });
-  union.addEventListener('click', () => union.close());
+  // Retoucher « Rose » fait relire le message
+  onglet.addEventListener('click', e => { if (e.target.id === 'rose' && choisi === 'rose') souhaiter(); });
+  billet.addEventListener('click', () => billet.close());
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', teindre);
 }
 </script>

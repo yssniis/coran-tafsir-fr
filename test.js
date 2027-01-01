@@ -7,6 +7,7 @@ const http = require('node:http');
 const { chromium } = require('playwright');
 
 const TELEPHONE = { width: 390, height: 844 }, ORDINATEUR = { width: 1280, height: 800 };
+const VOEUX = readFileSync(`${__dirname}/voeux.txt`, 'utf8').trim().split('\n');
 let navigateur;
 before(async () => { navigateur = await chromium.launch(); });
 after(() => navigateur.close());
@@ -384,6 +385,7 @@ describe('coran.html', { concurrency: 4 }, () => {
       teintes.push(await teinte(page));
     }
     assert.equal(new Set(teintes).size, 3);
+    await page.locator('dialog[open]').waitFor();
     const contexte = page.context();
     await page.close();
     const demain = await contexte.newPage();
@@ -398,7 +400,7 @@ describe('coran.html', { concurrency: 4 }, () => {
     assert.equal(await visibles(demain, '#theme').then(v => v.length), 0);
     await demain.locator('#s36 .barre a').click();
     assert.equal(await demain.getByLabel('Rose (pour Manel)', { exact: true }).isChecked(), true);
-    assert.equal(await demain.locator('dialog[open]').count(), 0);  // le vœu accompagne le choix, pas chaque visite
+    assert.equal(await demain.locator('dialog[open]').count(), 0);  // le message du jour a été lu en choisissant le rose
   });
 
   test('l’onglet des thèmes se referme quand on touche ailleurs', async () => {
@@ -549,7 +551,7 @@ describe('coran.html', { concurrency: 4 }, () => {
       return [accueil, lecture, theme, await compter()];
     };
     const vivant = { brefs: true, sansFin: true }, brefs = { brefs: true, sansFin: false }, rien = { brefs: false, sansFin: false };
-    assert.deepEqual(await mouvements('no-preference'), [vivant, brefs, brefs, vivant]);
+    assert.deepEqual(await mouvements('no-preference'), [vivant, brefs, brefs, brefs]);
     assert.deepEqual(await mouvements('reduce'), [rien, rien, rien, rien]);
   });
 
@@ -557,9 +559,9 @@ describe('coran.html', { concurrency: 4 }, () => {
     const page = await ouvrir();
     await page.locator('#theme summary').click();
     await page.evaluate(() => {
-      const union = document.querySelector('dialog');
-      window.voeux = 0;
-      new MutationObserver(() => { voeux += union.open; }).observe(union, { attributeFilter: ['open'] });
+      const billet = document.querySelector('dialog');
+      window.ouvertures = 0;
+      new MutationObserver(() => { ouvertures += billet.open; }).observe(billet, { attributeFilter: ['open'] });
     });
     const etendues = () => page.evaluate(() => document.getAnimations().filter(a => a.animationName === 'eclore').length);
     await page.locator('#vert').click();
@@ -569,47 +571,115 @@ describe('coran.html', { concurrency: 4 }, () => {
     assert.deepEqual([await etendues(), await teinte(page), await page.evaluate(() => localStorage.theme)], [0, 'rgb(255, 199, 228)', 'rose']);
     await page.locator('dialog[open]').waitFor();
     await page.keyboard.press('Escape');
-    // passer sur Rose sans s'y arrêter n'ouvre pas son cœur
+    // passer sur Rose sans s'y arrêter n'ouvre pas son message
     await page.evaluate(() => ['vert', 'rose', 'bleu'].forEach(id => document.getElementById(id).click()));
     await page.waitForFunction(() => document.documentElement.className === 'bleu' && !document.getAnimations().some(a => a.animationName === 'eclore'));
-    assert.equal(await page.evaluate(() => voeux), 1);
+    assert.equal(await page.evaluate(() => ouvertures), 1);
     assert.deepEqual(page.erreurs, []);
   });
 
-  test('choisir le rose ouvre un cœur, « Qu’Allah nous unisse, je t’aime », qui se referme d’un toucher n’importe où', async () => {
-    const page = await ouvrir();
-    const voeu = page.getByRole('dialog', { name: 'Qu’Allah nous unisse Je t’aime', exact: true });
-    const choisirRose = async () => {
+  test('choisir le rose ouvre le message du jour, qui se referme d’un toucher n’importe où et se relit en retouchant « Rose »', async () => {
+    const page = await ouvrir('', { timezoneId: 'Europe/Paris' });
+    await page.clock.setFixedTime('2027-01-02T00:30+01:00');  // minuit passé à Paris, encore la veille en temps universel
+    const billet = page.locator('dialog'), bouton = billet.locator('button');
+    const toucherRose = async () => {
       await page.locator('#theme').evaluate(onglet => { onglet.open = true; });
-      if (await page.locator('#rose').isChecked()) await choisir(page, 'Vert');
-      await choisir(page, 'Rose');
-      await voeu.waitFor();
+      await page.getByLabel('Rose').click();
+      await billet.waitFor();
     };
     const fermerPar = async geste => {
       await geste();
-      await voeu.waitFor({ state: 'hidden' });
+      await billet.waitFor({ state: 'hidden' });
       assert.equal(await page.evaluate(() => location.hash), '');  // la page du dessous n'a rien reçu
     };
-    await choisirRose();
-    const largeur = await page.locator('.coeur').evaluate(async coeur => {
+    await toucherRose();
+    assert.equal(await page.getByRole('dialog', { name: 'Message du jour', exact: true }).getByRole('button', { name: 'Amine, fermer', exact: true }).count(), 1);
+    assert.deepEqual([await billet.locator('p').textContent(), await billet.locator('time').textContent()], [VOEUX[1], 'samedi 2 janvier']);
+    const largeur = await billet.evaluate(async b => {
+      await Promise.all(b.getAnimations({ subtree: true }).map(a => a.finished));
       const image = new Image();
-      image.src = getComputedStyle(coeur).backgroundImage.slice(5, -2);
+      image.src = getComputedStyle(b).backgroundImage.slice(5, -2);
       await image.decode();
       return image.naturalWidth;
     });
-    assert.ok(largeur >= 600);
+    assert.ok(largeur >= 900);
     for (const [width, height] of [[667, 331], [320, 568], [390, 844]]) {  // téléphone couché, petit, courant
       await page.setViewportSize({ width, height });
-      const c = await voeu.boundingBox();
+      const c = await billet.boundingBox();
       assert.ok(c.x >= 0 && c.y >= 0 && c.x + c.width <= width && c.y + c.height <= height, `${width} px : ${JSON.stringify(c)}`);
+      const coinces = await billet.evaluate((b, voeux) => voeux.filter(voeu => {
+        b.querySelector('p').textContent = voeu;
+        const [date, texte, bouton] = [...b.children].map(e => e.getBoundingClientRect()), cadre = b.getBoundingClientRect();
+        return texte.top < date.bottom || texte.bottom > bouton.top || bouton.bottom > cadre.bottom - cadre.width * .1
+          || texte.left < cadre.left + cadre.width * .1 || texte.right > cadre.right - cadre.width * .1;
+      }), VOEUX);
+      assert.deepEqual(coinces, [], `${width} px`);
     }
-    await fermerPar(() => voeu.getByRole('button', { name: 'Fermer' }).click());
-    await choisirRose();
+    await fermerPar(() => bouton.click());
+    await page.emulateMedia({ reducedMotion: 'reduce' });  // la suite ne dépend plus des animations
+    await toucherRose();
     const lien = await page.locator('#reprendre').boundingBox(), point = [lien.x + 8, lien.y + lien.height / 2];
     await fermerPar(() => page.mouse.click(...point));
     assert.equal(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest('a')?.id, point), 'reprendre');
-    await choisirRose();
+    await toucherRose();
     await fermerPar(() => page.keyboard.press('Escape'));
+    await toucherRose();
+    await page.keyboard.press('Tab');
+    assert.ok(await bouton.evaluate(b => b === document.activeElement));
+    await fermerPar(() => page.keyboard.press('Enter'));
+    assert.deepEqual(page.erreurs, []);
+  });
+
+  test('une fois le rose choisi, un nouveau message attend chaque jour à l’ouverture, une seule fois', async () => {
+    assert.equal(new Set(VOEUX).size, VOEUX.length);
+    const page = await ouvrir('', { timezoneId: 'Europe/Paris' }), contexte = page.context();
+    const message = async page => (await page.locator('dialog[open]').locator('time, p').allTextContents()).join(' : ');
+    // Vient sur le site à cette heure-là, et rend ce qui attend à l'ouverture
+    const venir = async date => {
+      await contexte.clock.setFixedTime(date);
+      const visite = await contexte.newPage();
+      await visite.goto(page.url());
+      const lu = await message(visite);
+      await visite.close();
+      return lu;
+    };
+    await contexte.clock.setFixedTime('2027-01-01T09:00+01:00');
+    await page.locator('#theme summary').click();
+    await choisir(page, 'Rose');
+    await page.locator('dialog[open]').waitFor();
+    assert.equal(await message(page), `vendredi 1er janvier : ${VOEUX[0]}`);
+    await page.keyboard.press('Escape');
+    assert.equal(await venir('2027-01-01T23:50+01:00'), '');
+    assert.equal(await venir('2027-01-02T07:00+01:00'), `samedi 2 janvier : ${VOEUX[1]}`);
+    assert.equal(await venir('2027-01-02T07:05+01:00'), '');
+    // la liste finie, elle recommence ; l'heure d'été ne décale rien ; une horloge en retard non plus
+    assert.equal(await venir('2027-07-14T00:30+02:00'), `mercredi 14 juillet : ${VOEUX[194 % VOEUX.length]}`);
+    assert.equal(await venir('2026-12-31T12:00+01:00'), `jeudi 31 décembre : ${VOEUX.at(-1)}`);
+    // une page restée ouverte : le message du lendemain attend le retour, une seule fois
+    const revenir = async date => {
+      await contexte.clock.setFixedTime(date);
+      await page.evaluate(() => { document.querySelector('dialog').close(); document.dispatchEvent(new Event('visibilitychange')); });
+      return message(page);
+    };
+    assert.equal(await revenir('2027-01-03T08:00+01:00'), `dimanche 3 janvier : ${VOEUX[2]}`);
+    assert.equal(await revenir('2027-01-03T21:00+01:00'), '');
+    await page.evaluate(() => { document.getElementById('vert').click(); });
+    await page.waitForFunction(() => document.documentElement.className === 'vert');
+    assert.equal(await revenir('2027-01-04T08:00+01:00'), '');
+    assert.equal(await venir('2027-01-05T08:00+01:00'), '');
+    assert.deepEqual(page.erreurs, []);
+  });
+
+  test('si l’appareil refuse de retenir le jour lu, le message s’ouvre quand même, sans revenir à chaque retour', async () => {
+    const page = await ouvrir();
+    await page.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('refusé', 'SecurityError'); } }));
+    await page.reload();
+    await page.locator('#theme summary').click();
+    await choisir(page, 'Rose');
+    await page.locator('dialog[open]').waitFor();
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    assert.equal(await page.locator('dialog[open]').count(), 0);
     assert.deepEqual(page.erreurs, []);
   });
 
