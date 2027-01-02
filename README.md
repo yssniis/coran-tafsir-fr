@@ -9,10 +9,10 @@ Lire le Coran en arabe et en français, avec le tafsir de chaque verset dans une
 `modele.html` est la page ; `build.py` la remplit avec les textes de `data/` et vérifie les 6236 versets.
 Les messages du jour du thème rose sont dans `voeux.txt` : un par ligne, dans l'ordre des jours.
 
-Un cours est un PDF posé dans `cours/`, nommé par son numéro puis son titre : `2 Le tawhid.pdf`. Le retirer ou le remplacer suffit à mettre la liste à jour.
+Un cours est un PDF posé dans `cours/`, nommé par son numéro puis son titre : `2 Le tawhid.pdf`. Le retirer ou le remplacer suffit à mettre la liste à jour. Le site montre ses pages en images, marges blanches resserrées ; le PDF lui-même n'y est pas.
 
 ```sh
-python3 build.py       # fabrique coran.html (un seul fichier, lisible hors ligne) et en-ligne/ ; demande Pillow et pdftoppm (poppler)
+python3 build.py       # fabrique coran.html (un seul fichier, lisible hors ligne) et en-ligne/ ; demande Pillow, pdftoppm et pdftotext (poppler)
 node --test test.js    # les tests, avec Playwright
 ```
 

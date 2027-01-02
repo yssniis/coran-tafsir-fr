@@ -10,8 +10,8 @@ const { chromium } = require('playwright');
 const TELEPHONE = { width: 390, height: 844 }, ORDINATEUR = { width: 1280, height: 800 };
 const VOEUX = readFileSync(`${__dirname}/voeux.txt`, 'utf8').trim().split('\n');
 const COURS = readdirSync(`${__dirname}/cours`).sort((a, b) => parseInt(a) - parseInt(b)).map(nom => {
-  const fichier = `${__dirname}/cours/${nom}`;
-  return { id: `cours-${parseInt(nom)}`, fichier, pages: +execFileSync('pdfinfo', [fichier], { encoding: 'utf8' }).match(/Pages: +(\d+)/)[1] };
+  const texte = execFileSync('pdftotext', [`${__dirname}/cours/${nom}`, '-'], { encoding: 'utf8' });
+  return { id: `cours-${parseInt(nom)}`, pages: texte.split('\f').slice(0, -1) };
 });
 let navigateur;
 before(async () => { navigateur = await chromium.launch(); });
@@ -50,7 +50,7 @@ const choisir = async (page, nom) => {
 
 // Sert en-ligne/ comme un hébergeur : dans un sous-dossier, avec une étiquette par version, et rien à renvoyer si le navigateur l'a déjà
 async function heberger() {
-  const types = { '': 'text/html', js: 'text/javascript', webmanifest: 'application/manifest+json', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf' };
+  const types = { '': 'text/html', js: 'text/javascript', webmanifest: 'application/manifest+json', png: 'image/png', webp: 'image/webp' };
   const site = { page: readFileSync(`${__dirname}/en-ligne/index.html`, 'utf8') };
   site.serveur = http.createServer((req, res) => {
     const fichier = decodeURI(req.url).replace('/coran/', ''), contenu = fichier ? (fichier === 'sw.js' && site.gardien) || readFileSync(`${__dirname}/en-ligne/${fichier}`) : site.page;
@@ -193,31 +193,47 @@ describe('coran.html', { concurrency: 4 }, () => {
     });
 
   for (const [appareil, viewport] of [['telephone', TELEPHONE], ['ordinateur', ORDINATEUR]])
-    test(`${appareil} : chaque PDF du dossier cours/ a sa ligne sur la page du livre, et s’y lit page par page`, async t => {
+    test(`${appareil} : chaque PDF du dossier cours/ a sa ligne sur la page du livre, et s’affiche dès qu’on la touche`, async t => {
       const site = await heberger();
       t.after(site.couper);
       const page = await site.ouvrir('#kachf');
       await page.setViewportSize(viewport);
       const lignes = page.locator('.liste a');
       assert.equal(await lignes.count(), COURS.length);
-      for (const [n, { id, fichier, pages }] of COURS.entries()) {
+      for (const [n, { id, pages }] of COURS.entries()) {
         await lignes.nth(n).scrollIntoViewIfNeeded();
         assert.ok(await lignes.nth(n).locator('img').evaluate(i => i.decode().then(() => i.naturalWidth)), 'un aperçu de sa première page');
         assert.ok(await page.evaluate(id => !performance.getEntriesByName(document.querySelector(`#${id} img`).src).length, id), 'rien à télécharger tant qu’on ne l’ouvre pas');
         await lignes.nth(n).click();
         assert.deepEqual(await visibles(page, 'section'), [id]);
+        // rien avant sa première page : ni second titre, ni bouton
+        assert.deepEqual(await page.locator(`#${id} :is(a, button, h2)`).allTextContents(), ['Les cours', `Cours ${id.slice(6)}`]);
+        const ecart = await page.evaluate(id => {
+          const [barre, feuille, image] = ['.barre', '.feuille', 'img'].map(s => document.querySelector(`#${id} ${s}`));
+          return feuille.offsetTop + image.offsetTop - barre.offsetTop - barre.offsetHeight;
+        }, id);
+        assert.ok(ecart >= 0 && ecart <= 40, `la première page suit la barre : ${ecart} px`);
         // toutes ses pages arrivent, même celles du bas : il sera ensuite lisible sans connexion
         await affiche(page, id);
         const images = await page.locator(`#${id} img`).evaluateAll(is => is.map(i => ({ alt: i.alt, prevue: [+i.getAttribute('width'), +i.getAttribute('height')], vraie: [i.naturalWidth, i.naturalHeight], large: i.clientWidth })));
-        assert.deepEqual(images.map(i => i.alt), Array.from({ length: pages }, (_, k) => `Page ${k + 1} sur ${pages}`));
-        for (const { prevue, vraie, large } of images) {
+        assert.equal(images.length, pages.length);
+        for (const [k, { alt, prevue, vraie, large }] of images.entries()) {
+          // une image ne se lit pas à voix haute : sa description porte le texte de la page, sans l'arabe, que l'extraction abîme
+          assert.ok(alt.startsWith(`Page ${k + 1} sur ${pages.length}`));
+          assert.deepEqual(pages[k].match(/\p{Script=Latin}{5,}/gu)?.filter(mot => !alt.includes(mot)) ?? [], []);
+          assert.doesNotMatch(alt, /\p{Script=Arabic}/u);
           assert.deepEqual(prevue, vraie, 'sa place est réservée, rien ne saute');
           assert.ok(large <= 736 && large >= Math.min(viewport.width - 24, 560), `${large} px`);
-          assert.ok(vraie[0] >= 1600, 'assez fine pour être agrandie');
+          assert.ok(vraie[0] >= 1240, 'assez fine pour être agrandie');
         }
-        const pdf = page.locator(`#${id}`).getByRole('link', { name: 'Ouvrir le PDF' });
-        assert.equal(await pdf.getAttribute('target'), '_blank');
-        assert.ok((await (await page.request.get(await pdf.evaluate(a => a.href))).body()).equals(readFileSync(fichier)));
+        assert.ok(await page.locator(`#${id} img`).evaluateAll(is => Math.min(...is.map(i => {
+          const haut = Math.round(200 * i.naturalHeight / i.naturalWidth), c = new OffscreenCanvas(200, haut).getContext('2d');
+          c.drawImage(i, 0, 0, 200, haut);
+          const { data } = c.getImageData(0, 0, 200, haut), blanche = x => Array.from({ length: haut }, (_, y) => data[4 * (200 * y + x)]).every(v => v > 230);
+          let x = 0;
+          while (x < 100 && blanche(x) && blanche(199 - x)) x++;
+          return x;
+        }))) <= 10 || images[0].vraie[0] === 1240, 'sur un téléphone, ses marges blanches ne rapetissent pas le texte (au plus un tiers de la page est rogné)');
         await page.locator(`#${id} .barre a`).click();
         assert.deepEqual(await visibles(page, 'section'), ['kachf']);
         assert.ok((await page.getByRole('heading', { name: 'Les cours' }).boundingBox()).y < viewport.height / 2);
@@ -617,7 +633,7 @@ describe('coran.html', { concurrency: 4 }, () => {
       assert.ok(fonts.length && fonts.every(f => f.isCustomFont), `${selector} : ${fonts.map(f => f.familyName)}`);
     }
     // écrites à la main, la page du livre et celles des cours ne doivent contenir aucun signe absent de ces polices
-    for (const [id, nombre] of [['kachf', 40], ...COURS.map(({ id }) => [id, 4])]) {
+    for (const [id, nombre] of [['kachf', 40], ...COURS.map(({ id }) => [id, 2])]) {
       await page.evaluate(id => { location.hash = id; }, id);
       const { nodeIds } = await cdp.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector: `#${id} :is(h2, h3, p, b, dt, dd, small, span, a)` });
       assert.ok(nodeIds.length > nombre, id);
@@ -879,25 +895,22 @@ describe('coran.html', { concurrency: 4 }, () => {
     assert.equal(await avion.locator('#v2-255 .signet').getAttribute('aria-pressed'), 'true');
   });
 
-  test('en ligne, un cours ouvert dès la première visite se relit sans connexion, et son PDF s’ouvre à la place de l’accueil', async t => {
+  test('en ligne, un cours ouvert dès la première visite se relit sans connexion', async t => {
     const site = await heberger(), [{ id }] = COURS;
     t.after(site.couper);
     const page = await site.ouvrir();
     await page.waitForFunction(() => navigator.serviceWorker.controller);
     await page.evaluate(id => { location.hash = id; }, id);
     await affiche(page, id);
-    const pdf = site.contexte.waitForEvent('response', r => r.url().endsWith('.pdf'));
-    await page.getByRole('link', { name: 'Ouvrir le PDF' }).click();
-    assert.equal((await pdf).headers()['content-type'], 'application/pdf');
     await page.close();
     site.couper();
     await affiche(await site.ouvrir(`#${id}`), id);
   });
 
-  test('en ligne, un visiteur venu avant les cours ouvre bien leur PDF', async t => {
+  test('en ligne, un visiteur venu avant les cours relit aussi sans connexion celui qu’il ouvre', async t => {
     const site = await heberger(), [{ id }] = COURS;
     t.after(site.couper);
-    // le gardien d'alors répondait l'accueil à toute adresse : le nouveau doit le relever sans attendre
+    // le gardien d'alors ne gardait pas les cours : le nouveau doit le relever sans attendre
     site.gardien = 'addEventListener("fetch", e => { if (e.request.mode === "navigate") e.respondWith(fetch("./")); });';
     const page = await site.ouvrir();
     await page.evaluate(() => navigator.serviceWorker.ready);
@@ -906,9 +919,10 @@ describe('coran.html', { concurrency: 4 }, () => {
     await page.reload();
     await page.waitForFunction(() => window.releve);
     await page.evaluate(id => { location.hash = id; }, id);
-    const pdf = site.contexte.waitForEvent('response', r => r.url().endsWith('.pdf'));
-    await page.getByRole('link', { name: 'Ouvrir le PDF' }).click();
-    assert.equal((await pdf).headers()['content-type'], 'application/pdf');
+    await affiche(page, id);
+    await page.close();
+    site.couper();
+    await affiche(await site.ouvrir(`#${id}`), id);
   });
 
   test('en ligne, une nouvelle version arrive à l’ouverture suivante et garde les favoris', async t => {

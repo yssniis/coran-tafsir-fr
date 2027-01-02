@@ -230,7 +230,7 @@ summary svg { flex: none; align-self: flex-start; margin: -.25rem .25rem 0 0; fi
 #rose { background: #ff5ca8; }
 
 /* Un livre : un mur, la lumière d'un moucharabieh (mur.webp, que le thème colore), et le livre posé dedans */
-#kachf, .cours { overflow-wrap: break-word; }
+#kachf { overflow-wrap: break-word; }
 /* Le mur : noir, il laisse le fond du thème ; clair, il prend la couleur de sa lumière. Ses bords s'effacent : là, les calques se mélangent mal */
 .mur::after {
   content: ""; position: absolute; z-index: -2; top: -9rem; left: -6rem; width: 40rem; aspect-ratio: 3 / 4; opacity: .32; -webkit-mask: var(--fondu); mask: var(--fondu); --fondu: linear-gradient(90deg, #000 60%, transparent) 50% / calc(100% - 4px) calc(100% - 4px) no-repeat;
@@ -309,14 +309,12 @@ summary svg { flex: none; align-self: flex-start; margin: -.25rem .25rem 0 0; fi
 .vies { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 0 2.5rem; }
 #kachf footer { padding-inline: 0; }
 
-/* Un cours : les pages de son PDF, l'une sous l'autre */
-.cours .niche::after { opacity: 1; --calme: linear-gradient(90deg, color-mix(in srgb, var(--niche) 82%, transparent) 50%, transparent); }
-.cours .niche { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1.25rem; padding: 1.5rem 1.25rem 3rem; }
-.cours .niche a { padding: .7rem 1.25rem; border: 1px solid color-mix(in srgb, var(--or) 60%, transparent); border-radius: 2rem; font-size: .9375rem; }
-.cours .feuille { padding: .5rem .5rem 2rem; }
+/* Un cours : les pages de son PDF, l'une sous l'autre, juste sous la barre ; le pixel de marge laisse voir le filet d'or de la feuille.
+   Transparent : la description d'une page manquante ne s'écrit pas à sa place */
+.cours .feuille { margin-top: 1px; padding: .5rem .5rem 2rem; }
 .cours [role=status] { padding: 1.5rem 1rem; text-align: center; text-wrap: balance; color: var(--titre); }
 .cours [role=status]:empty { display: none; }
-.cours .feuille img { display: block; width: 100%; height: auto; margin-bottom: .75rem; border-radius: .25rem; box-shadow: 0 0 0 1px var(--filet), 0 .75rem 1.25rem -.75rem var(--ombre); background: #fff; }
+.cours .feuille img { display: block; width: 100%; height: auto; margin-bottom: .75rem; border-radius: .25rem; box-shadow: 0 0 0 1px var(--filet), 0 .75rem 1.25rem -.75rem var(--ombre); background: #fff; color: transparent; }
 .cours [role=status] + img { border-radius: 1.125rem 1.125rem .25rem .25rem; }
 @media (prefers-color-scheme: dark) { .cours .feuille img { filter: brightness(.88); } }
 
@@ -327,7 +325,7 @@ summary svg { flex: none; align-self: flex-start; margin: -.25rem .25rem 0 0; fi
 }
 .barre a, .barre button { padding: .6rem .5rem; }
 .barre a { --sens: -135deg; display: flex; align-items: baseline; }
-.barre b { font: 600 1.125rem var(--serif); color: var(--titre-niche); }
+.barre :is(b, h2) { font: 600 1.125rem var(--serif); color: var(--titre-niche); }
 .barre button { grid-column: 3; justify-self: end; color: var(--or-vif); }
 
 /* Saut de verset : volet en bas sur téléphone, fenêtre centrée sur ordinateur */
@@ -417,10 +415,11 @@ summary:hover, [open] { background: var(--fiche); }
   #kachf .niche { --decale: -1.25rem; display: grid; grid-template-columns: min(52%, 40vh) minmax(0, 1fr); align-content: center; column-gap: 1.75rem; padding: 4.5rem 3rem 2.5rem; }
   #kachf blockquote { margin-inline: auto; max-width: 46rem; border-radius: 1.25rem; }
   #kachf .qui b { font-size: 1.375rem; }
-  .cours .niche { padding: 4.5rem 3rem 2.5rem; align-items: flex-start; justify-content: center; flex-wrap: nowrap; }
-  .cours .feuille { padding: 2rem; }
-  .cours [role=status] + img { border-radius: .25rem; }
   .barre { align-self: start; background: none; padding-inline: 1.25rem; }
+  .cours { display: block; }
+  .cours .barre { background: var(--niche); }
+  .cours .feuille { padding: 2rem; border-radius: 1.5rem 1.5rem 0 0; }
+  .cours [role=status] + img { border-radius: .25rem; }
   .barre b { display: none; }
   .feuille { grid-area: 1 / 2; margin: 0; min-height: 100vh; border-radius: 2.25rem 0 0 2.25rem; padding: 3rem clamp(1.5rem, 4vw, 4rem) 4rem; }
   #accueil .feuille { padding-top: 4.25rem; }

@@ -7,9 +7,8 @@ les vérifie, puis remplit modele.html. Les textes sacrés et le tafsir sont rep
 import base64, hashlib, html, io, json, math, re, shutil, subprocess, tempfile, time, unicodedata, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from urllib.parse import quote
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 ICI = Path(__file__).resolve().parent
 SITE = 'https://yssniis.github.io/coran-tafsir-fr'
@@ -257,14 +256,17 @@ def cours(pdf):
     numero, _, titre = html.escape(pdf.stem).partition(' ')
     # Un PDF corrigé change de dossier : aucun appareil n'en garde l'ancienne version
     dossier = ICI / 'en-ligne' / 'cours' / hashlib.sha1(pdf.read_bytes()).hexdigest()[:8]
-    copie = dossier / f'Cours {numero}.pdf'
-    if not copie.exists():  # copié en dernier : s'il est là, toutes ses pages aussi
+    if not (dossier / '1.webp').exists():  # faite en dernier : si elle est là, toutes les autres aussi
         dossier.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory() as brut:
-            subprocess.run(['pdftoppm', '-scale-to-x', '1600', '-scale-to-y', '-1', pdf, f'{brut}/page'], check=True)
-            for n, page in enumerate(sorted(Path(brut).iterdir()), 1):
-                Image.open(page).save(dossier / f'{n}.webp', quality=60, method=6)
-        shutil.copy(pdf, copie)
+            subprocess.run(['pdftoppm', '-scale-to-x', '1900', '-scale-to-y', '-1', pdf, f'{brut}/page'], check=True)
+            brutes = sorted(Path(brut).iterdir())
+            # Sur un téléphone, les marges blanches rapetissent le texte : il en reste 70 px, la même coupe pour toutes les pages, et jamais plus d'un tiers de la largeur
+            cadres = [ImageOps.invert(Image.open(page)).getbbox() or (1900, 0, 0, 0) for page in brutes]
+            marge = max(0, min(400, *(min(gauche, 1900 - droite) for gauche, _, droite, _ in cadres)) - 70)
+            for n in range(len(brutes), 0, -1):
+                page = Image.open(brutes[n - 1])
+                page.crop((marge, 0, 1900 - marge, page.height)).save(dossier / f'{n}.webp', quality=60, method=6)
     images = [Image.open(dossier / f'{n}.webp') for n in range(1, len(list(dossier.glob('*.webp'))) + 1)]
     pages = f'{len(images)}\u00a0page{"s" if len(images) > 1 else ""}'
     adresse = f'cours/{dossier.name}'
@@ -273,13 +275,12 @@ def cours(pdf):
     apercu.save(octets, 'WEBP', quality=70)
     ligne = (f'<li><a href="#cours-{numero}"><img src="data:image/webp;base64,{base64.b64encode(octets.getvalue()).decode()}" alt="" width="{apercu.width}" height="{apercu.height}">'
              f'<span><b>Cours {numero}</b><small>{f"{titre}<br>" if titre else ""}{pages}</small></span></a></li>')
-    lignes = '\n'.join(f'<img src="{adresse}/{n}.webp" alt="Page {n} sur {len(images)}" width="{i.width}" height="{i.height}" loading="lazy">' for n, i in enumerate(images, 1))
+    # Une image ne se lit pas à voix haute : sa description porte le texte de la page, sans l'arabe, que l'extraction mélange
+    textes = subprocess.run(['pdftotext', pdf, '-'], check=True, capture_output=True, text=True).stdout.split('\f')
+    textes = [html.escape(' '.join(re.sub('[\u0600-\u08ff\u200e\u200f\u202a-\u202e\ufb50-\ufefc]', ' ', texte).split())) for texte in textes]
+    lignes = '\n'.join(f'<img src="{adresse}/{n}.webp" alt="Page {n} sur {len(images)}. {texte}" width="{i.width}" height="{i.height}" loading="lazy">' for n, (i, texte) in enumerate(zip(images, textes), 1))
     return ligne, f'''<section id="cours-{numero}" class="cours" aria-labelledby="titre-cours-{numero}">
-<p class="barre"><a href="#cours">Les cours</a><b>Cours {numero}</b></p>
-<header class="niche mur">
-<div><h2 id="titre-cours-{numero}">Cours {numero}</h2><p>{f"{titre}, " if titre else ""}{pages}</p></div>
-<a href="{adresse}/{quote(copie.name)}" target="_blank">Ouvrir le PDF</a>
-</header>
+<header class="barre"><a href="#cours">Les cours</a><h2 id="titre-cours-{numero}">Cours {numero}</h2></header>
 <div class="feuille">
 <p role="status"></p>
 {lignes}
