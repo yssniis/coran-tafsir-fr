@@ -19,7 +19,7 @@ addEventListener('install', e => {
 });
 addEventListener('activate', e => e.waitUntil(clients.claim()));
 addEventListener('fetch', e => {
-  if (e.request.url.includes('/cours/')) {  // le PDF, lui, s'ouvre comme un fichier ordinaire
+  if (e.request.url.includes('/cours/')) {  // ouverte seule dans un onglet, une page reste un fichier ordinaire
     if (e.request.destination === 'image') e.respondWith(pageDeCours(e));
     return;
   }
